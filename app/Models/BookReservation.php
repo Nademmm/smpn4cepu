@@ -25,6 +25,7 @@ class BookReservation extends Model
 
     protected $fillable = [
         'book_id',
+        'book_copy_id',
         'user_id',
         'reservation_code',
         'borrower_nisn',
@@ -38,6 +39,7 @@ class BookReservation extends Model
         'renew_count',
         'handed_over_by',
         'returned_to_by',
+        'return_condition',
         'notes',
     ];
 
@@ -58,6 +60,14 @@ class BookReservation extends Model
     public function book(): BelongsTo
     {
         return $this->belongsTo(Book::class, 'book_id');
+    }
+
+    /**
+     * Relasi ke eksemplar fisik spesifik (barcode buku unik).
+     */
+    public function bookCopy(): BelongsTo
+    {
+        return $this->belongsTo(BookCopy::class, 'book_copy_id');
     }
 
     /**

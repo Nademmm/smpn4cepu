@@ -75,6 +75,7 @@ class ActivityLogsTable
                         'Tahun Ajaran' => 'Tahun Ajaran & Kenaikan',
                         'Akademik' => 'Akademik & Pembelajaran',
                         'Perpustakaan' => 'Perpustakaan',
+                        'Informasi & Profil' => 'Berita, Staf & Profil Sekolah',
                         'Keamanan & Akun' => 'Keamanan & Akun',
                         'Pengaturan' => 'Pengaturan Sekolah',
                     ]),
@@ -87,6 +88,7 @@ class ActivityLogsTable
                         'guru' => 'Guru Mapel',
                         'wali_kelas' => 'Wali Kelas',
                         'staf_perpus' => 'Petugas Perpustakaan',
+                        'panitia_pilketos' => 'Panitia Pilketos',
                         'sistem' => 'Sistem Otomatis',
                     ]),
             ])
@@ -153,6 +155,27 @@ class ActivityLogsTable
 
                                 KeyValueEntry::make('properties')
                                     ->label('Metadata Perubahan Data')
+                                    ->getStateUsing(function (ActivityLog $record): array {
+                                        $props = $record->properties;
+                                        if (! is_array($props) || empty($props)) {
+                                            return [];
+                                        }
+
+                                        $flat = [];
+                                        foreach ($props as $k => $v) {
+                                            if (is_array($v)) {
+                                                $flat[(string) $k] = json_encode($v, JSON_UNESCAPED_UNICODE) ?: '[]';
+                                            } elseif (is_bool($v)) {
+                                                $flat[(string) $k] = $v ? 'Ya' : 'Tidak';
+                                            } elseif ($v === null) {
+                                                $flat[(string) $k] = '-';
+                                            } else {
+                                                $flat[(string) $k] = (string) $v;
+                                            }
+                                        }
+
+                                        return $flat;
+                                    })
                                     ->placeholder('Tidak ada rekaman perubahan data teknis'),
                             ]),
                     ]),

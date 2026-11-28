@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Users\Pages;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\ActivityLog;
 use App\Models\User;
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 
@@ -18,16 +19,10 @@ class EditUser extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make()
-                ->before(function (): void {
-                    ActivityLog::record(
-                        action: 'delete_user_account',
-                        description: "Super Admin menghapus akun pengguna {$this->record->name} ({$this->record->email}).",
-                        reason: 'Penghapusan akun melalui halaman edit pengguna',
-                        subject: $this->record,
-                        module: 'Pengaturan'
-                    );
-                }),
+            PermanentDeleteActionHelper::guardPermanentDelete(
+                DeleteAction::make(),
+                'Akun Pengguna',
+            ),
         ];
     }
 

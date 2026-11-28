@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasUniqueDisplayOrder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 class Extracurricular extends Model
 {
+    use HasUniqueDisplayOrder;
     protected $fillable = [
         'name',
         'slug',

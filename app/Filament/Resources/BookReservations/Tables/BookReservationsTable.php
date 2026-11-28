@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\BookReservations\Tables;
 
+use App\Models\BookCopy;
 use App\Models\BookReservation;
 use App\Services\LibraryLoanService;
 use App\Support\PermanentDeleteActionHelper;
@@ -10,6 +11,9 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -28,10 +32,10 @@ class BookReservationsTable
                     ->sortable()
                     ->weight('bold')
                     ->copyable()
-                    ->description(fn (BookReservation $record): ?string => $record->borrower_nisn ? "NISN: {$record->borrower_nisn}" : null),
+                    ->description(fn (BookReservation $record): ?string => $record->borrower_nisn ? "ID Peminjam: {$record->borrower_nisn}" : null),
 
                 TextColumn::make('borrower_name')
-                    ->label('Nama Siswa')
+                    ->label('Nama Peminjam')
                     ->searchable()
                     ->sortable(),
 
@@ -44,7 +48,10 @@ class BookReservationsTable
                     ->label('Judul Buku')
                     ->searchable()
                     ->limit(32)
-                    ->wrap(),
+                    ->wrap()
+                    ->description(fn (BookReservation $record): ?string => $record->bookCopy
+                        ? "Eks #{$record->bookCopy->copy_number} · {$record->bookCopy->barcode}"
+                        : null),
 
                 TextColumn::make('pickup_date')
                     ->label('Rencana Ambil')
@@ -107,15 +114,38 @@ class BookReservationsTable
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->visible(fn (BookReservation $record) => $record->status === BookReservation::STATUS_PENDING)
-                    ->requiresConfirmation()
                     ->modalHeading('Konfirmasi Penyerahan Buku Fisik')
-                    ->modalDescription('Pastikan siswa telah menerima eksemplar fisik buku. Masa peminjaman (7 hari) akan mulai dihitung sejak hari ini.')
-                    ->action(function (BookReservation $record, LibraryLoanService $loanService) {
+                    ->modalDescription('Pilih atau pindai barcode eksemplar fisik buku yang diserahkan agar tidak terjadi peminjaman ganda.')
+                    ->schema(fn (BookReservation $record): array => [
+                        Select::make('selected_copy_barcode')
+                            ->label('Pilih Barcode Eksemplar Tersedia')
+                            ->options(fn () => BookCopy::where('book_id', $record->book_id)
+                                ->where('status', BookCopy::STATUS_AVAILABLE)
+                                ->orderBy('copy_number')
+                                ->get()
+                                ->mapWithKeys(fn (BookCopy $c): array => [
+                                    $c->barcode => "Eks #{$c->copy_number} ({$c->barcode})",
+                                ])
+                                ->toArray())
+                            ->searchable()
+                            ->placeholder('Otomatis pilih eksemplar tersedia pertama')
+                            ->helperText('Atau pindai langsung barcode tempel buku fisik pada kolom di bawah ini.'),
+
+                        TextInput::make('scanned_book_barcode')
+                            ->label('Scan / Ketik Manual Barcode Buku Fisik (Opsional)')
+                            ->placeholder('Contoh: SMP4-BK-0001-01 atau ISBN-01'),
+                    ])
+                    ->action(function (BookReservation $record, array $data, LibraryLoanService $loanService) {
+                        $bookBarcode = trim((string) ($data['scanned_book_barcode'] ?? ''))
+                            ?: trim((string) ($data['selected_copy_barcode'] ?? ''));
+
                         try {
-                            $loanService->handOver($record, Auth::id());
+                            $updated = $loanService->handOver($record, Auth::id(), $bookBarcode !== '' ? $bookBarcode : null);
+                            $copyInfo = $updated->bookCopy ? " (Eksemplar: {$updated->bookCopy->barcode})" : '';
+
                             Notification::make()
                                 ->title('Buku Berhasil Diserahkan')
-                                ->body("Tiket {$record->reservation_code} kini Sedang Dipinjam. Tenggat pengembalian: " . $record->fresh()->due_date->format('d M Y'))
+                                ->body("Tiket {$record->reservation_code}{$copyInfo} kini Sedang Dipinjam. Tenggat pengembalian: " . $updated->due_date->format('d M Y'))
                                 ->success()
                                 ->send();
                         } catch (\DomainException $e) {
@@ -133,15 +163,34 @@ class BookReservationsTable
                     ->icon('heroicon-o-arrow-path-rounded-square')
                     ->color('info')
                     ->visible(fn (BookReservation $record) => $record->status === BookReservation::STATUS_BORROWED)
-                    ->requiresConfirmation()
-                    ->modalHeading('Konfirmasi Pengembalian Buku Fisik')
-                    ->modalDescription('Pastikan buku telah dikembalikan dalam kondisi baik ke meja sirkulasi. Stok fisik di katalog akan otomatis bertambah 1.')
-                    ->action(function (BookReservation $record, LibraryLoanService $loanService) {
+                    ->modalHeading('Konfirmasi Pengembalian & Cek Kondisi Buku')
+                    ->modalDescription(fn (BookReservation $record): string => $record->is_overdue
+                        ? "PERHATIAN: Peminjaman terlambat {$record->days_late} hari (tenggat {$record->due_date?->format('d M Y')}). Periksa kondisi fisik buku sebelum mengonfirmasi."
+                        : 'Periksa kondisi fisik buku yang dikembalikan siswa. Buku dalam kondisi Baik / Rusak Ringan akan otomatis menambah stok tersedia.')
+                    ->schema([
+                        Select::make('condition')
+                            ->label('Kondisi Fisik Buku')
+                            ->options(BookCopy::conditionOptions())
+                            ->default(BookCopy::CONDITION_GOOD)
+                            ->native(false)
+                            ->required(),
+
+                        Textarea::make('condition_note')
+                            ->label('Catatan Kondisi / Keterlambatan (Opsional)')
+                            ->rows(2)
+                            ->placeholder('Contoh: Sampul sedikit terlipat / sudah diganti siswa'),
+                    ])
+                    ->action(function (BookReservation $record, array $data, LibraryLoanService $loanService) {
                         try {
-                            $loanService->receiveReturn($record, Auth::id());
+                            $loanService->receiveReturn(
+                                $record,
+                                Auth::id(),
+                                filled($data['condition_note'] ?? null) ? (string) $data['condition_note'] : null,
+                                (string) ($data['condition'] ?? BookCopy::CONDITION_GOOD),
+                            );
                             Notification::make()
                                 ->title('Buku Berhasil Dikembalikan')
-                                ->body("Buku fisik dari tiket {$record->reservation_code} telah kembali ke perpustakaan. Stok siap dipinjam kembali.")
+                                ->body("Pengembalian tiket {$record->reservation_code} tercatat dan status eksemplar telah diperbarui.")
                                 ->success()
                                 ->send();
                         } catch (\DomainException $e) {

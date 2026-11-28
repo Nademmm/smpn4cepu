@@ -101,7 +101,7 @@ class ElectionCandidatesTable
                         ->modalHeading('Arsipkan Paslon & Periode Ini?')
                         ->modalDescription('Periode Pilketos yang selesai akan diarsipkan. Data perolehan suara tetap tersimpan dalam arsip operasional.')
                         ->action(function (ElectionCandidate $record): void {
-                            $record->update(['status' => 'diarsipkan']);
+                            \App\Observers\AuditActivityObserver::withoutAudit(fn () => $record->update(['status' => 'diarsipkan']));
 
                             ActivityLog::record(
                                 action: 'archive_pilketos_candidate',

@@ -467,4 +467,59 @@ class User extends Authenticatable implements FilamentUser
     {
         return $query->where('status', 'alumni');
     }
+
+    public function studentGradeLevel(): ?int
+    {
+        $class = strtoupper(trim((string) $this->student_class));
+        if ($class === '') {
+            return null;
+        }
+
+        if (preg_match('/^([789])(?:[A-Z]|\b)/', $class, $m)) {
+            return (int) $m[1];
+        }
+
+        return match (true) {
+            str_contains($class, 'VIII') => 8,
+            str_contains($class, 'VII') => 7,
+            str_contains($class, 'IX') => 9,
+            default => null,
+        };
+    }
+
+    public function isLockedToStudentGrade(): bool
+    {
+        return $this->hasRole('siswa')
+            && ! $this->hasAnyRole(['super_admin', 'operator_sekolah', 'guru', 'wali_kelas', 'staf_perpus', 'panitia_pilketos'])
+            && $this->studentGradeLevel() !== null;
+    }
+
+    public function canAccessGradeContent(int $gradeLevel, mixed $targetClasses = null): bool
+    {
+        if (! $this->hasRole('siswa')
+            || $this->hasAnyRole(['super_admin', 'operator_sekolah', 'guru', 'wali_kelas', 'staf_perpus', 'panitia_pilketos'])) {
+            return true;
+        }
+
+        $studentGrade = $this->studentGradeLevel();
+        if ($studentGrade !== null && $studentGrade !== $gradeLevel) {
+            return false;
+        }
+
+        $targets = array_values(array_unique(array_filter(
+            array_map(fn ($c): string => strtoupper(trim((string) $c)), is_array($targetClasses) ? $targetClasses : []),
+            fn (string $c): bool => $c !== ''
+        )));
+
+        if (empty($targets)) {
+            return true;
+        }
+
+        $studentClass = strtoupper(trim((string) $this->student_class));
+        if ($studentClass === '' || ! preg_match('/^[789][A-Z]$/', $studentClass)) {
+            return true;
+        }
+
+        return in_array($studentClass, $targets, true);
+    }
 }

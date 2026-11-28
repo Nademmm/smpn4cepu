@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Achievements\Schemas;
 
+use App\Models\Achievement;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
@@ -81,7 +82,10 @@ class AchievementForm
                 TextInput::make('display_order')
                     ->label('Nomor Urut Tampilan')
                     ->numeric()
-                    ->default(0),
+                    ->minValue(1)
+                    ->default(fn (): int => Achievement::nextDisplayOrder())
+                    ->required()
+                    ->helperText('Jika diisi nomor yang sudah terpakai, urutan data lain otomatis bergeser turun.'),
             ]);
     }
 }

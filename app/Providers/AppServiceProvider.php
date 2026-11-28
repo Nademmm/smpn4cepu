@@ -21,6 +21,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Daftarkan observer audit otomatis untuk seluruh model manajemen panel
+        foreach (array_keys(\App\Observers\AuditActivityObserver::MODEL_META) as $modelClass) {
+            $modelClass::observe(\App\Observers\AuditActivityObserver::class);
+        }
+
         // Berikan akses penuh secara implisit kepada super_admin untuk semua Gate & Policy
         Gate::before(function ($user, $ability) {
             return $user->hasRole('super_admin') ? true : null;

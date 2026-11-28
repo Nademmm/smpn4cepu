@@ -155,7 +155,7 @@ class LearningMaterialImportService
         $createdIds = [];
 
         try {
-            DB::transaction(function () use (
+            \App\Observers\AuditActivityObserver::withoutAudit(function () use (
                 $preview,
                 $baseNormalized,
                 $defaults,
@@ -167,12 +167,24 @@ class LearningMaterialImportService
                 &$warnings,
                 &$createdIds
             ): void {
-                foreach ($preview['materials'] as $idx => $item) {
-                    $rowNum = $idx + 1;
-                    $title = trim((string) ($item['title'] ?? ''));
-                    if ($title === '') {
-                        $skipped++;
-                        continue;
+                DB::transaction(function () use (
+                    $preview,
+                    $baseNormalized,
+                    $defaults,
+                    $actor,
+                    $isRestrictedGuru,
+                    $storedAttachmentPath,
+                    &$imported,
+                    &$skipped,
+                    &$warnings,
+                    &$createdIds
+                ): void {
+                    foreach ($preview['materials'] as $idx => $item) {
+                        $rowNum = $idx + 1;
+                        $title = trim((string) ($item['title'] ?? ''));
+                        if ($title === '') {
+                            $skipped++;
+                            continue;
                     }
 
                     $subjectId = $this->resolveSubjectId($item['subject'] ?? null, (int) $baseNormalized['subject_id'], $actor, $isRestrictedGuru);
@@ -211,7 +223,8 @@ class LearningMaterialImportService
 
                     $createdIds[] = $material->id;
                     $imported++;
-                }
+                    }
+                });
             });
         } catch (\Throwable $e) {
             if ($storedAttachmentPath) {

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Extracurriculars\Schemas;
 
+use App\Models\Extracurricular;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -64,7 +65,10 @@ class ExtracurricularForm
                     TextInput::make('display_order')
                         ->label('Nomor Urut Tampilan')
                         ->numeric()
-                        ->default(0),
+                        ->minValue(1)
+                        ->default(fn (): int => Extracurricular::nextDisplayOrder())
+                        ->required()
+                        ->helperText('Jika diisi nomor yang sudah terpakai, urutan data lain otomatis bergeser turun.'),
                     Toggle::make('is_active')
                         ->label('Status Aktif / Ditampilkan')
                         ->default(true),

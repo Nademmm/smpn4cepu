@@ -92,7 +92,7 @@ class BackupRecoveryService
 
             $sizeBytes = file_exists($fullZipPath) ? filesize($fullZipPath) : 0;
 
-            $backup = SystemBackup::create([
+            $backup = \App\Observers\AuditActivityObserver::withoutAudit(fn () => SystemBackup::create([
                 'filename' => $filename,
                 'disk' => 'local',
                 'filepath' => $relativePath,
@@ -100,7 +100,7 @@ class BackupRecoveryService
                 'scope' => 'Database SQLite + File Unggahan (PDF & Gambar)',
                 'status' => 'berhasil',
                 'created_by' => $currentUser?->id,
-            ]);
+            ]));
 
             // Catat ke Activity Log
             ActivityLog::record(

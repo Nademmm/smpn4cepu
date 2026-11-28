@@ -163,7 +163,7 @@
                     type="text"
                     x-model="manualCode"
                     x-on:keydown.enter.prevent="submitCode(manualCode)"
-                    placeholder="Ketik kode tiket (contoh: RSXSD / LIB-2026-RSXSD) atau NISN"
+                    placeholder="{{ $isReturnMode ? 'Ketik / scan QR tiket, NISN, atau barcode buku fisik' : 'Ketik / scan kode QR tiket (contoh: RSXSD / LIB-2026-RSXSD) atau NISN' }}"
                     class="circulation-manual-input"
                 />
                 <button
@@ -174,8 +174,36 @@
                     {{ $isReturnMode ? 'Proses Pengembalian' : 'Proses Peminjaman' }}
                 </button>
             </div>
-            <span style="font-size: 11.5px; color: #475569;">
-                Mendukung alat scanner barcode gun USB fisik (arahkan gun ke tiket lalu tekan picu).
+            @if(! $isReturnMode)
+                <div style="margin-top: 8px;">
+                    <input
+                        type="text"
+                        x-model="bookBarcode"
+                        x-on:keydown.enter.prevent="submitCode(manualCode)"
+                        placeholder="Barcode eksemplar buku fisik (opsional untuk verifikasi kecocokan stiker buku)"
+                        class="circulation-manual-input"
+                        style="width: 100%;"
+                    />
+                </div>
+            @else
+                <div style="margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap;">
+                    <select x-model="returnCondition" class="circulation-manual-input" style="flex: 1; min-width: 180px;">
+                        <option value="baik">Kondisi Fisik: Baik (Stok Kembali)</option>
+                        <option value="rusak_ringan">Kondisi: Rusak Ringan (Masih Layak)</option>
+                        <option value="rusak_berat">Kondisi: Rusak Berat (Tarik Sirkulasi)</option>
+                        <option value="hilang">Kondisi: Hilang</option>
+                    </select>
+                    <input
+                        type="text"
+                        x-model="returnNote"
+                        placeholder="Catatan kondisi fisik (opsional)"
+                        class="circulation-manual-input"
+                        style="flex: 1; min-width: 180px;"
+                    />
+                </div>
+            @endif
+            <span style="font-size: 11.5px; color: #475569; margin-top: 6px; display: block;">
+                Mendukung alat scanner barcode gun USB fisik (pindai QR tiket atau barcode stiker pada buku fisik).
             </span>
         </div>
     </div>
@@ -229,6 +257,12 @@
                     <span class="circulation-ticket-label">Buku Fisik:</span>
                     <span class="circulation-ticket-value" x-text="lastResult.ticket.book_title"></span>
                 </div>
+                <template x-if="lastResult.ticket.copy_barcode">
+                    <div class="circulation-ticket-row">
+                        <span class="circulation-ticket-label">Barcode Eksemplar:</span>
+                        <span class="circulation-ticket-value circulation-ticket-code" x-text="lastResult.ticket.copy_barcode"></span>
+                    </div>
+                </template>
                 <div class="circulation-ticket-row">
                     <span class="circulation-ticket-label">Status Terbaru:</span>
                     <span class="circulation-ticket-value circulation-ticket-status" x-text="lastResult.ticket.status_label"></span>

@@ -3,11 +3,13 @@
 namespace App\Models;
 
 use App\Enums\EmploymentStatus;
+use App\Models\Concerns\HasUniqueDisplayOrder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class StaffMember extends Model
 {
+    use HasUniqueDisplayOrder;
     protected $fillable = [
         'nip',
         'name',

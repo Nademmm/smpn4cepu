@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Book;
+use App\Models\BookCopy;
 use App\Models\BookReservation;
 use Carbon\Carbon;
 use DomainException;
@@ -180,7 +181,7 @@ class LibraryLoanService
 
         // 4. Pencarian toleran dengan nomor NISN siswa jika menunjukkan kartu pelajar
         if (preg_match('/^\d{6,16}$/', $suffix)) {
-            $ticket = BookReservation::with('book')
+            $ticket = BookReservation::with(['book', 'bookCopy'])
                 ->where('borrower_nisn', $suffix)
                 ->whereIn('status', [BookReservation::STATUS_PENDING, BookReservation::STATUS_BORROWED])
                 ->latest()
@@ -190,13 +191,65 @@ class LibraryLoanService
             }
         }
 
+        // 5. Pencarian berdasarkan barcode permanen eksemplar buku fisik (umumnya saat pengembalian)
+        $loanByCopy = $this->findActiveLoanByBookBarcode($raw);
+        if ($loanByCopy) {
+            return $loanByCopy;
+        }
+
         return null;
     }
 
     /**
-     * Serah terima buku ke siswa (menunggu -> diambil). Masa pinjam dihitung dari hari serah terima.
+     * Cari eksemplar buku fisik berdasarkan kode barcode permanennya.
      */
-    public function handOver(BookReservation $reservation, ?int $staffId = null): BookReservation
+    public function findCopyByBarcode(?string $raw): ?BookCopy
+    {
+        $clean = strtoupper(trim((string) $raw));
+        if ($clean === '') {
+            return null;
+        }
+
+        $copy = BookCopy::with('book')
+            ->whereRaw('UPPER(barcode) = ?', [$clean])
+            ->first();
+
+        if ($copy) {
+            return $copy;
+        }
+
+        $sanitized = strtoupper(preg_replace('/[^A-Za-z0-9\-]/', '', $clean));
+        if ($sanitized !== '' && $sanitized !== $clean) {
+            return BookCopy::with('book')
+                ->whereRaw('UPPER(barcode) = ?', [$sanitized])
+                ->first();
+        }
+
+        return null;
+    }
+
+    /**
+     * Cari transaksi pinjaman aktif (Sedang Dipinjam) dari barcode buku fisik yang diserahkan siswa.
+     */
+    public function findActiveLoanByBookBarcode(?string $raw): ?BookReservation
+    {
+        $copy = $this->findCopyByBarcode($raw);
+        if (! $copy) {
+            return null;
+        }
+
+        return BookReservation::with(['book', 'bookCopy'])
+            ->where('book_copy_id', $copy->id)
+            ->where('status', BookReservation::STATUS_BORROWED)
+            ->latest()
+            ->first();
+    }
+
+    /**
+     * Serah terima buku ke siswa (menunggu -> diambil).
+     * Bila barcode eksemplar fisik disediakan, validasi kecocokan judul & cegah peminjaman ganda.
+     */
+    public function handOver(BookReservation $reservation, ?int $staffId = null, ?string $bookBarcode = null): BookReservation
     {
         // Kadaluarsa diproses di luar transaksi serah terima agar pelepasan stok tidak ikut di-rollback.
         $fresh = BookReservation::find($reservation->id);
@@ -205,14 +258,61 @@ class LibraryLoanService
             throw new DomainException('Batas pengambilan tiket sudah lewat. Tiket otomatis kadaluarsa dan stok dilepas. Siswa perlu membuat tiket baru.');
         }
 
-        return DB::transaction(function () use ($reservation, $staffId) {
+        $cleanBarcode = $bookBarcode !== null ? trim($bookBarcode) : null;
+        $cleanBarcode = $cleanBarcode === '' ? null : $cleanBarcode;
+
+        return DB::transaction(function () use ($reservation, $staffId, $cleanBarcode) {
             $r = $this->lock($reservation);
 
             if ($r->status !== BookReservation::STATUS_PENDING) {
                 throw new DomainException("Tiket berstatus \"{$r->status_label}\" dan tidak dapat diserahterimakan.");
             }
 
+            /** @var BookCopy|null $chosenCopy */
+            $chosenCopy = null;
+
+            if ($cleanBarcode !== null) {
+                $chosenCopy = BookCopy::lockForUpdate()
+                    ->whereRaw('UPPER(barcode) = ?', [strtoupper($cleanBarcode)])
+                    ->first();
+
+                if (! $chosenCopy) {
+                    throw new DomainException("Barcode buku fisik \"{$cleanBarcode}\" tidak ditemukan di inventaris perpustakaan.");
+                }
+
+                if ((int) $chosenCopy->book_id !== (int) $r->book_id) {
+                    $bookTitle = $r->book?->title ?? 'Buku Reservasi';
+                    throw new DomainException("Barcode buku \"{$chosenCopy->barcode}\" tidak cocok dengan buku pada tiket reservasi (\"{$bookTitle}\").");
+                }
+
+                $alreadyBorrowedOnAnotherTicket = BookReservation::where('book_copy_id', $chosenCopy->id)
+                    ->where('status', BookReservation::STATUS_BORROWED)
+                    ->where('id', '!=', $r->id)
+                    ->exists();
+
+                if ($chosenCopy->status === BookCopy::STATUS_BORROWED || $alreadyBorrowedOnAnotherTicket) {
+                    throw new DomainException("Eksemplar dengan barcode \"{$chosenCopy->barcode}\" sedang dipinjam pada transaksi aktif lain dan tidak dapat dipinjamkan ganda.");
+                }
+
+                if (in_array($chosenCopy->status, [BookCopy::STATUS_DAMAGED, BookCopy::STATUS_LOST], true)) {
+                    throw new DomainException("Eksemplar \"{$chosenCopy->barcode}\" berstatus {$chosenCopy->status_label} dan tidak dapat dipinjamkan.");
+                }
+            } else {
+                $chosenCopy = BookCopy::lockForUpdate()
+                    ->where('book_id', $r->book_id)
+                    ->where('status', BookCopy::STATUS_AVAILABLE)
+                    ->orderBy('copy_number')
+                    ->first();
+            }
+
+            if ($chosenCopy) {
+                BookCopy::withoutStockSync(function () use ($chosenCopy) {
+                    $chosenCopy->update(['status' => BookCopy::STATUS_BORROWED]);
+                });
+            }
+
             $r->update([
+                'book_copy_id' => $chosenCopy?->id,
                 'status' => BookReservation::STATUS_BORROWED,
                 'borrowed_at' => now(),
                 'due_date' => Carbon::today()->addDays(self::LOAN_DAYS)->toDateString(),
@@ -224,19 +324,57 @@ class LibraryLoanService
     }
 
     /**
-     * Terima pengembalian (diambil -> selesai) dan kembalikan stok.
+     * Terima pengembalian (diambil -> selesai), perbarui status kondisi eksemplar, dan kembalikan stok jika layak edar.
      */
-    public function receiveReturn(BookReservation $reservation, ?int $staffId = null, ?string $conditionNote = null): BookReservation
-    {
-        return DB::transaction(function () use ($reservation, $staffId, $conditionNote) {
+    public function receiveReturn(
+        BookReservation $reservation,
+        ?int $staffId = null,
+        ?string $conditionNote = null,
+        string $condition = BookCopy::CONDITION_GOOD,
+    ): BookReservation {
+        $condition = array_key_exists($condition, BookCopy::conditionOptions())
+            ? $condition
+            : throw new DomainException("Kondisi pengembalian \"{$condition}\" tidak dikenal.");
+
+        return DB::transaction(function () use ($reservation, $staffId, $conditionNote, $condition) {
             $r = $this->lock($reservation);
 
             if ($r->status !== BookReservation::STATUS_BORROWED) {
                 throw new DomainException("Tiket berstatus \"{$r->status_label}\", bukan buku yang sedang dipinjam.");
             }
 
+            $restoreStock = ! in_array($condition, [BookCopy::CONDITION_HEAVY_DAMAGE, BookCopy::CONDITION_LOST], true);
+
+            if ($r->book_copy_id) {
+                /** @var BookCopy|null $copy */
+                $copy = BookCopy::lockForUpdate()->find($r->book_copy_id);
+                if ($copy) {
+                    $newCopyStatus = match ($condition) {
+                        BookCopy::CONDITION_HEAVY_DAMAGE => BookCopy::STATUS_DAMAGED,
+                        BookCopy::CONDITION_LOST => BookCopy::STATUS_LOST,
+                        default => BookCopy::STATUS_AVAILABLE,
+                    };
+
+                    BookCopy::withoutStockSync(function () use ($copy, $newCopyStatus, $condition, $conditionNote) {
+                        $copy->update([
+                            'status' => $newCopyStatus,
+                            'condition' => $condition,
+                            'notes' => $conditionNote
+                                ? trim(($copy->notes ? $copy->notes . "\n" : '') . $conditionNote)
+                                : $copy->notes,
+                        ]);
+                    });
+                }
+            }
+
             $r->returned_to_by = $staffId;
-            $this->release($r, BookReservation::STATUS_RETURNED, $conditionNote);
+            $r->return_condition = $condition;
+            $conditionLabel = BookCopy::conditionOptions()[$condition] ?? $condition;
+            $noteWithCondition = $condition !== BookCopy::CONDITION_GOOD
+                ? trim('[Kondisi kembali: ' . $conditionLabel . '] ' . (string) $conditionNote)
+                : $conditionNote;
+
+            $this->release($r, BookReservation::STATUS_RETURNED, $noteWithCondition, $restoreStock);
 
             return $r;
         });
@@ -316,9 +454,9 @@ class LibraryLoanService
     }
 
     /**
-     * Ubah ke status akhir dan kembalikan 1 eksemplar ke stok.
+     * Ubah ke status akhir dan kembalikan 1 eksemplar ke stok bila buku masih layak edar.
      */
-    private function release(BookReservation $r, string $finalStatus, ?string $note = null): void
+    private function release(BookReservation $r, string $finalStatus, ?string $note = null, bool $restoreStock = true): void
     {
         $attributes = ['status' => $finalStatus];
 
@@ -331,7 +469,9 @@ class LibraryLoanService
 
         $r->forceFill($attributes)->save();
 
-        Book::whereKey($r->book_id)->increment('physical_stock');
+        if ($restoreStock) {
+            Book::whereKey($r->book_id)->increment('physical_stock');
+        }
         $this->flushLibraryStatsCache();
     }
 

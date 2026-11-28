@@ -1027,7 +1027,7 @@
                                 </strong>
                             </div>
                             <div class="flex justify-between py-1">
-                                <span class="text-ink-mute font-medium">Nama Siswa:</span>
+                                <span class="text-ink-mute font-medium">Nama Peminjam:</span>
                                 <strong class="text-navy text-right">{{ $activeReservation->borrower_name }}</strong>
                             </div>
                             <div class="flex justify-between py-1">
@@ -1036,7 +1036,7 @@
                             </div>
                             @if ($activeReservation->borrower_nisn)
                                 <div class="flex justify-between py-1">
-                                    <span class="text-ink-mute font-medium">NISN:</span>
+                                    <span class="text-ink-mute font-medium">ID Peminjam:</span>
                                     <strong class="text-navy text-right font-mono">{{ $activeReservation->borrower_nisn }}</strong>
                                 </div>
                             @endif

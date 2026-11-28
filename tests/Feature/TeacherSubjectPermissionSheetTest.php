@@ -5,6 +5,10 @@ namespace Tests\Feature;
 use App\Filament\Resources\LearningMaterials\LearningMaterialResource;
 use App\Filament\Resources\QuestionBanks\QuestionBankResource;
 use App\Filament\Resources\QuizAttempts\QuizAttemptResource;
+use App\Filament\Resources\Subjects\Pages\EditSubject;
+use App\Filament\Resources\Subjects\RelationManagers\TeachersRelationManager;
+use App\Filament\Resources\Users\Pages\EditUser;
+use App\Filament\Resources\Users\RelationManagers\SubjectsRelationManager;
 use App\Models\LearningMaterial;
 use App\Models\QuestionBank;
 use App\Models\QuizAttempt;
@@ -14,10 +18,14 @@ use App\Support\SubjectPermissionFormHelper;
 use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\TeacherSubjectAssignmentSeeder;
 use Database\Seeders\TeacherUserSeeder;
+use Filament\Actions\AttachAction;
+use Filament\Actions\DetachAction;
+use Filament\Actions\EditAction;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class TeacherSubjectPermissionSheetTest extends TestCase
@@ -290,6 +298,92 @@ class TeacherSubjectPermissionSheetTest extends TestCase
         $this->assertSame([7, 8, 9], $guru->allowedGradesForSubject($subject->id));
         $this->assertTrue($guru->canAccessSubjectContent($subject->id, 8, ['8A']));
         $this->assertTrue($guru->canStoreSubjectContent($subject->id, 9, null));
+    }
+
+    public function test_admin_can_assign_teacher_grades_and_classes_via_subject_and_user_relation_managers(): void
+    {
+        /** @var User $admin */
+        $admin = User::factory()->create();
+        $admin->assignRole('super_admin');
+
+        /** @var User $guruA */
+        $guruA = User::factory()->create(['name' => 'Guru A Uji Kelas', 'nip' => '199001012020011001']);
+        $guruA->assignRole('guru');
+
+        /** @var User $student */
+        $student = User::factory()->create(['student_class' => '7A', 'status' => 'aktif']);
+        $student->assignRole('siswa');
+
+        $subject = Subject::create(['code' => 'UJI-RM', 'name' => 'Mapel Uji Penugasan']);
+
+        $this->actingAs($admin);
+
+        // 1. Halaman EditSubject tidak menampilkan input select duplikat dan dapat dibuka
+        $this->get('/admin/subjects/' . $subject->id . '/edit')->assertOk();
+
+        // 2. Attach Guru A ke mapel untuk Kelas 8 (8A, 8C) lewat TeachersRelationManager
+        Livewire::test(TeachersRelationManager::class, [
+            'ownerRecord' => $subject,
+            'pageClass' => EditSubject::class,
+        ])
+            ->callTableAction(AttachAction::class, data: [
+                'recordId' => $guruA->id,
+                'allowed_grades' => [8],
+                'allowed_classes' => ['8A', '8C'],
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $guruA->refresh();
+        $this->assertSame([8], $guruA->allowedGradesForSubject($subject->id));
+        $this->assertSame(['8A', '8C'], $guruA->allowedClassesForSubject($subject->id, 8));
+        $this->assertTrue($guruA->canStoreSubjectContent($subject->id, 8, ['8A']));
+        $this->assertTrue($guruA->canStoreSubjectContent($subject->id, 8, ['8C']));
+        $this->assertFalse($guruA->canStoreSubjectContent($subject->id, 8, ['8B']));
+        $this->assertFalse($guruA->canStoreSubjectContent($subject->id, 7, ['7A']));
+
+        // 3. Edit rombel Guru A lewat modal "Atur Kelas" menjadi 8A, 8B, 8C
+        $attachedTeacher = $subject->teachers()->whereKey($guruA->id)->firstOrFail();
+
+        Livewire::test(TeachersRelationManager::class, [
+            'ownerRecord' => $subject,
+            'pageClass' => EditSubject::class,
+        ])
+            ->callTableAction(EditAction::class, $attachedTeacher, data: [
+                'allowed_grades' => [8],
+                'allowed_classes' => ['8A', '8B', '8C'],
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $guruA->unsetRelation('subjects');
+        $this->assertSame(['8A', '8B', '8C'], $guruA->allowedClassesForSubject($subject->id, 8));
+
+        // 4. Lepas penugasan lewat DetachAction dan uji SubjectsRelationManager di EditUser
+        Livewire::test(TeachersRelationManager::class, [
+            'ownerRecord' => $subject,
+            'pageClass' => EditSubject::class,
+        ])
+            ->callTableAction(DetachAction::class, $attachedTeacher)
+            ->assertHasNoTableActionErrors();
+
+        $this->assertFalse($subject->teachers()->whereKey($guruA->id)->exists());
+
+        $this->assertTrue(SubjectsRelationManager::canViewForRecord($guruA, EditUser::class));
+        $this->assertFalse(SubjectsRelationManager::canViewForRecord($student, EditUser::class));
+
+        Livewire::test(SubjectsRelationManager::class, [
+            'ownerRecord' => $guruA,
+            'pageClass' => EditUser::class,
+        ])
+            ->callTableAction(AttachAction::class, data: [
+                'recordId' => $subject->id,
+                'allowed_grades' => [],
+                'allowed_classes' => ['8A', '8C'],
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $guruA->unsetRelation('subjects');
+        $this->assertSame([8], $guruA->allowedGradesForSubject($subject->id));
+        $this->assertSame(['8A', '8C'], $guruA->allowedClassesForSubject($subject->id, 8));
     }
 }
 

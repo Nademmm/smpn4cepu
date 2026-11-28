@@ -173,7 +173,7 @@
                 {{-- Data Peminjam & Jadwal --}}
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <div class="rounded-xl border border-slate-200 p-4 bg-white space-y-2">
-                        <h2 class="font-bold text-ink-mute uppercase tracking-wider mb-2">Identitas Siswa</h2>
+                        <h2 class="font-bold text-ink-mute uppercase tracking-wider mb-2">Identitas Peminjam</h2>
                         <div class="flex justify-between py-1 border-b border-slate-100">
                             <span class="text-ink-mute">Nama:</span>
                             <strong class="text-navy font-bold">{{ $ticket->borrower_name }}</strong>
@@ -184,7 +184,7 @@
                         </div>
                         @if($ticket->borrower_nisn)
                             <div class="flex justify-between py-1">
-                                <span class="text-ink-mute">NISN:</span>
+                                <span class="text-ink-mute">ID Peminjam:</span>
                                 <span class="font-mono text-slate-800">{{ $ticket->borrower_nisn }}</span>
                             </div>
                         @endif

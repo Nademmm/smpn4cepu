@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\StaffMembers\Schemas;
 
 use App\Enums\EmploymentStatus;
+use App\Models\StaffMember;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -52,8 +53,10 @@ class StaffMemberForm
                 TextInput::make('display_order')
                     ->label('Urutan Tampilan')
                     ->numeric()
-                    ->default(0)
-                    ->helperText('Angka lebih kecil tampil lebih dulu (0, 1, 2, ...)'),
+                    ->minValue(1)
+                    ->default(fn (): int => StaffMember::nextDisplayOrder())
+                    ->required()
+                    ->helperText('Urutan otomatis unik (1, 2, 3, ...). Jika diisi nomor yang sudah dipakai, urutan data di bawahnya otomatis bergeser turun.'),
 
                 Toggle::make('is_active')
                     ->label('Status Aktif')

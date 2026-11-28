@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasUniqueDisplayOrder;
 use Illuminate\Database\Eloquent\Model;
 
 class SchoolFacility extends Model
 {
+    use HasUniqueDisplayOrder;
     protected $fillable = [
         'name',
         'description',

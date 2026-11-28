@@ -3,11 +3,15 @@
 namespace App\Models;
 
 use App\Enums\BookCategory;
+use App\Observers\AuditActivityObserver;
+use App\Services\BarcodeService;
 use App\Support\PublicAssetResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -94,21 +98,33 @@ class Book extends Model
     }
 
     /**
+     * Resolve URL file yang tersimpan pada disk 'public' atau fallback aset publik.
+     */
+    protected function resolvePublicFileUrl(?string $path): ?string
+    {
+        if (empty($path)) {
+            return null;
+        }
+
+        /** @var FilesystemAdapter $disk */
+        $disk = Storage::disk('public');
+        if ($disk->exists($path)) {
+            return $disk->url($path);
+        }
+
+        return PublicAssetResolver::resolve($path);
+    }
+
+    /**
      * Accessor untuk gambar cover: Prioritaskan upload lokal, lalu URL eksternal, lalu placeholder.
      */
     public function getCoverImageAttribute(): string
     {
-        if (!empty($this->cover_path)) {
-            if (Storage::disk('public')->exists($this->cover_path)) {
-                return Storage::disk('public')->url($this->cover_path);
-            }
-            $resolved = PublicAssetResolver::resolve($this->cover_path);
-            if ($resolved) {
-                return $resolved;
-            }
+        if ($resolved = $this->resolvePublicFileUrl($this->cover_path)) {
+            return $resolved;
         }
 
-        if (!empty($this->cover_url)) {
+        if (! empty($this->cover_url)) {
             return $this->cover_url;
         }
 
@@ -120,17 +136,11 @@ class Book extends Model
      */
     public function getPdfFileAttribute(): ?string
     {
-        if (!empty($this->pdf_path)) {
-            if (Storage::disk('public')->exists($this->pdf_path)) {
-                return Storage::disk('public')->url($this->pdf_path);
-            }
-            $resolved = PublicAssetResolver::resolve($this->pdf_path);
-            if ($resolved) {
-                return $resolved;
-            }
+        if ($resolved = $this->resolvePublicFileUrl($this->pdf_path)) {
+            return $resolved;
         }
 
-        if (!empty($this->pdf_url)) {
+        if (! empty($this->pdf_url)) {
             return $this->pdf_url;
         }
 
@@ -180,6 +190,124 @@ class Book extends Model
     }
 
     /**
+     * Kode kanonik yang di-encode menjadi Barcode buku fisik (memakai ISBN jika ada, atau kode inventaris sekolah).
+     */
+    public function getBarcodeCodeAttribute(): string
+    {
+        $isbn = preg_replace('/[^A-Za-z0-9\-]/', '', trim((string) $this->isbn));
+        if (! empty($isbn)) {
+            return strtoupper(Str::limit($isbn, 30, ''));
+        }
+
+        return sprintf('SMP4-BK-%04d', max(0, (int) $this->id));
+    }
+
+    /**
+     * SVG Barcode Code 128 siap tampil & cetak pada label buku fisik.
+     */
+    public function getBarcodeSvgAttribute(): string
+    {
+        return BarcodeService::generateCode128Svg($this->barcode_code, 54, 2, true);
+    }
+
+    /**
+     * SVG QR Code menuju detail halaman buku di katalog perpustakaan digital.
+     */
+    public function getBarcodeQrSvgAttribute(): string
+    {
+        $url = ! empty($this->slug) ? route('library', ['buku' => $this->slug]) : $this->barcode_code;
+
+        return BarcodeService::generateQrCodeSvg($url, 96);
+    }
+
+    /**
+     * Hasilkan kode inventaris/barcode buku yang unik secara acak.
+     */
+    public static function generateInventoryCode(): string
+    {
+        do {
+            $code = 'SMP4-BK-' . strtoupper(Str::random(6));
+        } while (self::where('isbn', $code)->exists());
+
+        return $code;
+    }
+
+    public function copies(): HasMany
+    {
+        return $this->hasMany(BookCopy::class)->orderBy('copy_number');
+    }
+
+    public function availableCopies(): HasMany
+    {
+        return $this->hasMany(BookCopy::class)
+            ->where('status', BookCopy::STATUS_AVAILABLE)
+            ->orderBy('copy_number');
+    }
+
+    public function reservations(): HasMany
+    {
+        return $this->hasMany(BookReservation::class);
+    }
+
+    /**
+     * Buat eksemplar barcode fisik unik agar minimal memenuhi stok fisik saat ini + tiket menunggu.
+     *
+     * @return int jumlah eksemplar baru yang ditambahkan
+     */
+    public function syncCopiesToStock(?int $targetAvailableCount = null): int
+    {
+        $pendingCount = $this->reservations()
+            ->where('status', BookReservation::STATUS_PENDING)
+            ->count();
+
+        $desiredAvailable = $targetAvailableCount ?? max(0, (int) $this->physical_stock + $pendingCount);
+        $currentAvailable = $this->copies()->where('status', BookCopy::STATUS_AVAILABLE)->count();
+
+        if ($currentAvailable >= $desiredAvailable) {
+            return 0;
+        }
+
+        $missing = $desiredAvailable - $currentAvailable;
+        $nextNumber = ((int) $this->copies()->max('copy_number')) + 1;
+
+        BookCopy::withoutStockSync(function () use ($missing, &$nextNumber) {
+            AuditActivityObserver::withoutAudit(function () use ($missing, &$nextNumber) {
+                for ($i = 0; $i < $missing; $i++) {
+                    BookCopy::create([
+                        'book_id' => $this->id,
+                        'copy_number' => $nextNumber,
+                        'barcode' => BookCopy::buildUniqueBarcode($this, $nextNumber),
+                        'status' => BookCopy::STATUS_AVAILABLE,
+                        'condition' => BookCopy::CONDITION_GOOD,
+                    ]);
+                    $nextNumber++;
+                }
+            });
+        });
+
+        return $missing;
+    }
+
+    /**
+     * Hitung ulang stok tersedia buku dari eksemplar berstatus Tersedia dikurangi tiket Menunggu.
+     */
+    public function recalculateStockFromCopies(): void
+    {
+        if (! $this->copies()->exists()) {
+            return;
+        }
+
+        $availableCount = $this->copies()->where('status', BookCopy::STATUS_AVAILABLE)->count();
+        $pendingCount = $this->reservations()->where('status', BookReservation::STATUS_PENDING)->count();
+        $computedStock = max(0, $availableCount - $pendingCount);
+
+        if ((int) $this->physical_stock !== $computedStock) {
+            static::whereKey($this->id)->update(['physical_stock' => $computedStock]);
+            $this->physical_stock = $computedStock;
+        }
+    }
+
+    /**
      * Placeholder SVG cover yang estetis sesuai identitas SMPN 4 Cepu.
      */
     protected function getPlaceholderCover(): string
@@ -215,6 +343,18 @@ SVG;
                     $counter++;
                 }
                 $book->slug = $slug;
+            }
+        });
+
+        static::created(function (Book $book) {
+            if ((int) $book->physical_stock > 0) {
+                $book->syncCopiesToStock((int) $book->physical_stock);
+            }
+        });
+
+        static::updated(function (Book $book) {
+            if ($book->wasChanged('physical_stock') && (int) $book->physical_stock > 0) {
+                $book->syncCopiesToStock();
             }
         });
 

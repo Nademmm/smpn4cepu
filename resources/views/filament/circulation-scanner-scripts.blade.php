@@ -807,7 +807,7 @@
         return null;
     }
 
-    async function sendCirculationScanRequest(code, circulationAction = 'hand_over') {
+    async function sendCirculationScanRequest(code, circulationAction = 'hand_over', extras = {}) {
         const tokenMeta = document.querySelector('meta[name="csrf-token"]');
         const csrfToken = (tokenMeta ? tokenMeta.getAttribute('content') : '')
             || window.livewireScriptConfig?.csrf
@@ -829,7 +829,10 @@
                 },
                 body: JSON.stringify({
                     code: code,
-                    circulation_action: circulationAction || 'hand_over'
+                    circulation_action: circulationAction || 'hand_over',
+                    book_barcode: extras.bookBarcode || '',
+                    condition: extras.condition || 'baik',
+                    condition_note: extras.conditionNote || ''
                 })
             });
 
@@ -939,6 +942,9 @@
             lastScannedAt: 0,
             lastResult: null,
             manualCode: '',
+            bookBarcode: '',
+            returnCondition: 'baik',
+            returnNote: '',
             dragOver: false,
             previewImage: null,
             _previewObjectUrl: null,
@@ -1008,13 +1014,20 @@
                 this.statusText = 'Memproses tiket: ' + cleanCode;
 
                 try {
-                    const data = await sendCirculationScanRequest(cleanCode, this.actionMode);
+                    const data = await sendCirculationScanRequest(cleanCode, this.actionMode, {
+                        bookBarcode: this.bookBarcode,
+                        condition: this.returnCondition,
+                        conditionNote: this.returnNote,
+                    });
                     this.lastResult = data;
                     this.statusText = data.success
                         ? 'Berhasil memproses tiket: ' + cleanCode
                         : 'Gagal memproses tiket: ' + cleanCode;
                     if (data.success) {
                         this.manualCode = '';
+                        this.bookBarcode = '';
+                        this.returnCondition = 'baik';
+                        this.returnNote = '';
                         if (this.actionMode !== 'view_only') {
                             this._hasMutated = true;
                         }

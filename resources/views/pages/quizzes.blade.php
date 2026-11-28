@@ -16,25 +16,34 @@
     </x-page-header>
 
     @php
-        $userGrade = 'all';
-        if (auth()->check() && !empty(auth()->user()->student_class)) {
-            if (preg_match('/7|VII/i', auth()->user()->student_class)) {
-                $userGrade = '7';
-            } elseif (preg_match('/8|VIII/i', auth()->user()->student_class)) {
-                $userGrade = '8';
-            } elseif (preg_match('/9|IX/i', auth()->user()->student_class)) {
-                $userGrade = '9';
-            }
-        }
+        $authUser = auth()->user();
+        $lockedGrade = ($authUser instanceof \App\Models\User && $authUser->isLockedToStudentGrade())
+            ? $authUser->studentGradeLevel()
+            : null;
+        $romanLockedGrade = match ($lockedGrade) {
+            7 => 'VII (7)',
+            8 => 'VIII (8)',
+            9 => 'IX (9)',
+            default => null,
+        };
+        $gradeLabels = [
+            7 => 'Kelas VII (7)',
+            8 => 'Kelas VIII (8)',
+            9 => 'Kelas IX (9)',
+        ];
+        $visibleGrades = $lockedGrade ? [$lockedGrade] : [7, 8, 9];
+        $initialSelectedGrade = $lockedGrade ? (string) $lockedGrade : 'all';
         $countAll = $questionBanks->count();
-        $count7 = $questionBanks->where('grade_level', 7)->count();
-        $count8 = $questionBanks->where('grade_level', 8)->count();
-        $count9 = $questionBanks->where('grade_level', 9)->count();
+        $gradeCounts = [
+            7 => $questionBanks->where('grade_level', 7)->count(),
+            8 => $questionBanks->where('grade_level', 8)->count(),
+            9 => $questionBanks->where('grade_level', 9)->count(),
+        ];
     @endphp
 
     <div
         x-data="{
-            selectedGrade: 'all',
+            selectedGrade: @js($initialSelectedGrade),
             searchQuery: '',
             matchesFilter(grade, title, subject) {
                 const gradeOk = this.selectedGrade === 'all' || String(grade) === String(this.selectedGrade);
@@ -49,8 +58,14 @@
         {{-- Header Info Latihan & Identitas Angkatan Siswa --}}
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-                <h2 class="text-2xl font-extrabold text-navy mb-1">Daftar Paket Latihan Soal Per Angkatan</h2>
-                <p class="text-sm text-ink-soft">Pilih paket soal sesuai angkatan kelas (Kelas VII, VIII, atau IX) dan masukkan password/token soal dari guru untuk memulai.</p>
+                <h2 class="text-2xl font-extrabold text-navy mb-1">Daftar Paket Latihan Soal {{ $romanLockedGrade ? "Kelas {$romanLockedGrade}" : 'Per Angkatan' }}</h2>
+                <p class="text-sm text-ink-soft">
+                    @if ($romanLockedGrade)
+                        Menampilkan paket soal khusus untuk Kelas {{ $romanLockedGrade }} sesuai tingkat kelas akun Anda. Masukkan password/token soal dari guru untuk memulai.
+                    @else
+                        Pilih paket soal sesuai angkatan kelas (Kelas VII, VIII, atau IX) dan masukkan password/token soal dari guru untuk memulai.
+                    @endif
+                </p>
             </div>
             @auth
                 <div class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-teal-50 border border-teal-200 text-teal-900 text-xs font-bold shrink-0">
@@ -65,53 +80,35 @@
             @endauth
         </div>
 
-        {{-- Filter Bar: Tab Per Angkatan (Kelas 7, 8, 9) + Pencarian --}}
+        {{-- Filter Bar: Tab Angkatan + Pencarian --}}
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-sand/80 shadow-xs">
             <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter Angkatan Kelas">
-                <button
-                    type="button"
-                    @click="selectedGrade = 'all'"
-                    :class="selectedGrade === 'all' ? 'chip-active' : ''"
-                    class="chip transition-all"
-                >
-                    <span>Semua Angkatan</span>
-                    <span class="ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-black" :class="selectedGrade === 'all' ? 'bg-white/20 text-white' : 'bg-cream text-navy'">
-                        {{ $countAll }}
-                    </span>
-                </button>
-                <button
-                    type="button"
-                    @click="selectedGrade = '7'"
-                    :class="selectedGrade === '7' ? 'chip-active' : ''"
-                    class="chip transition-all"
-                >
-                    <span>Kelas VII (7)</span>
-                    <span class="ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-black" :class="selectedGrade === '7' ? 'bg-white/20 text-white' : 'bg-cream text-navy'">
-                        {{ $count7 }}
-                    </span>
-                </button>
-                <button
-                    type="button"
-                    @click="selectedGrade = '8'"
-                    :class="selectedGrade === '8' ? 'chip-active' : ''"
-                    class="chip transition-all"
-                >
-                    <span>Kelas VIII (8)</span>
-                    <span class="ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-black" :class="selectedGrade === '8' ? 'bg-white/20 text-white' : 'bg-cream text-navy'">
-                        {{ $count8 }}
-                    </span>
-                </button>
-                <button
-                    type="button"
-                    @click="selectedGrade = '9'"
-                    :class="selectedGrade === '9' ? 'chip-active' : ''"
-                    class="chip transition-all"
-                >
-                    <span>Kelas IX (9)</span>
-                    <span class="ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-black" :class="selectedGrade === '9' ? 'bg-white/20 text-white' : 'bg-cream text-navy'">
-                        {{ $count9 }}
-                    </span>
-                </button>
+                @if ($lockedGrade === null)
+                    <button
+                        type="button"
+                        @click="selectedGrade = 'all'"
+                        :class="selectedGrade === 'all' ? 'chip-active' : ''"
+                        class="chip transition-all"
+                    >
+                        <span>Semua Angkatan</span>
+                        <span class="ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-black" :class="selectedGrade === 'all' ? 'bg-white/20 text-white' : 'bg-cream text-navy'">
+                            {{ $countAll }}
+                        </span>
+                    </button>
+                @endif
+                @foreach ($visibleGrades as $gradeNum)
+                    <button
+                        type="button"
+                        @click="selectedGrade = '{{ $gradeNum }}'"
+                        :class="selectedGrade === '{{ $gradeNum }}' ? 'chip-active' : ''"
+                        class="chip transition-all"
+                    >
+                        <span>{{ $gradeLabels[$gradeNum] }}</span>
+                        <span class="ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-black" :class="selectedGrade === '{{ $gradeNum }}' ? 'bg-white/20 text-white' : 'bg-cream text-navy'">
+                            {{ $gradeCounts[$gradeNum] ?? 0 }}
+                        </span>
+                    </button>
+                @endforeach
             </div>
 
             <div class="relative w-full md:w-72">

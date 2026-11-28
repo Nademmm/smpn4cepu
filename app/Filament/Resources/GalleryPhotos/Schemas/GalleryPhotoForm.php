@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\GalleryPhotos\Schemas;
 
+use App\Models\GalleryPhoto;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -36,8 +37,10 @@ class GalleryPhotoForm
                 TextInput::make('display_order')
                     ->label('Urutan Tampilan')
                     ->numeric()
-                    ->default(0)
-                    ->required(),
+                    ->minValue(1)
+                    ->default(fn (): int => GalleryPhoto::nextDisplayOrder())
+                    ->required()
+                    ->helperText('Jika diisi nomor yang sudah terpakai, urutan data lain otomatis bergeser turun.'),
 
                 Textarea::make('caption')
                     ->label('Keterangan / Cerita Foto')

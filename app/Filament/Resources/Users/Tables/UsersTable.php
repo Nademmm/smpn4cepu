@@ -96,16 +96,7 @@ class UsersTable
                 EditAction::make(),
                 PermanentDeleteActionHelper::deleteMenu(
                     DeleteAction::make()
-                        ->hidden(fn ($record): bool => (int) $record->id === (int) Auth::id())
-                        ->before(function ($record): void {
-                            \App\Models\ActivityLog::record(
-                                action: 'delete_user_account',
-                                description: "Super Admin menghapus akun pengguna {$record->name} ({$record->email}).",
-                                reason: 'Penghapusan akun melalui manajemen pengguna',
-                                subject: $record,
-                                module: 'Pengaturan'
-                            );
-                        }),
+                        ->hidden(fn ($record): bool => (int) $record->id === (int) Auth::id()),
                     entityLabel: 'Akun Pengguna',
                     requirePhrase: true,
                 ),

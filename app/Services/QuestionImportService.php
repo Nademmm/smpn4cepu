@@ -205,7 +205,9 @@ class QuestionImportService
             ];
         }
 
-        $count = DB::transaction(fn (): int => $this->persistQuestions($bank, $preview['questions'], $replaceExisting));
+        $count = \App\Observers\AuditActivityObserver::withoutAudit(
+            fn (): int => DB::transaction(fn (): int => $this->persistQuestions($bank, $preview['questions'], $replaceExisting))
+        );
         $this->flushCaches($bank->id);
 
         return [

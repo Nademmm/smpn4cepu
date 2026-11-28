@@ -27,12 +27,12 @@ class BookReservationForm
                     ->required(),
 
                 TextInput::make('borrower_name')
-                    ->label('Nama Lengkap Siswa')
+                    ->label('Nama Lengkap Peminjam')
                     ->required()
                     ->maxLength(100),
 
                 TextInput::make('borrower_nisn')
-                    ->label('NISN Siswa')
+                    ->label('ID Peminjam')
                     ->maxLength(20),
 
                 TextInput::make('borrower_class')

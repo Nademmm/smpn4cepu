@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Books\Tables;
 
 use App\Enums\BookCategory;
+use App\Support\BookBarcodeHelper;
 use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -50,6 +51,11 @@ class BooksTable
                 TextColumn::make('physical_stock')
                     ->label('Stok Fisik')
                     ->formatStateUsing(fn ($record) => $record->physical_stock . ' Eks')
+                    ->description(function ($record): ?string {
+                        $totalCopies = $record->copies()->count();
+
+                        return $totalCopies > 0 ? $totalCopies . ' barcode unik' : null;
+                    })
                     ->badge()
                     ->color(fn ($record) => $record->physical_stock > 0 ? 'success' : 'danger')
                     ->sortable(),
@@ -79,8 +85,10 @@ class BooksTable
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('isbn')
-                    ->label('ISBN')
+                    ->label('ISBN / Kode Barcode')
+                    ->getStateUsing(fn ($record): string => $record->barcode_code)
                     ->searchable()
+                    ->copyable()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('created_at')
@@ -112,6 +120,7 @@ class BooksTable
                     ->icon('heroicon-o-arrow-top-right-on-square')
                     ->color('info')
                     ->url(fn ($record) => route('library', ['buku' => $record->slug]), shouldOpenInNewTab: true),
+                BookBarcodeHelper::makeSingleLabelAction(),
                 EditAction::make(),
                 RestoreAction::make()
                     ->label('Pulihkan')
@@ -126,6 +135,7 @@ class BooksTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BookBarcodeHelper::makeBulkPrintAction(),
                     DeleteBulkAction::make(),
                     RestoreBulkAction::make(),
                     PermanentDeleteActionHelper::bulkAction('Data Buku'),

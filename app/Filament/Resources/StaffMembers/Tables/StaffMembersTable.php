@@ -47,6 +47,7 @@ class StaffMembersTable
                     ->boolean(),
             ])
             ->defaultSort('display_order', 'asc')
+            ->reorderable('display_order')
             ->filters([
                 //
             ])

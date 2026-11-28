@@ -314,7 +314,7 @@ class AcademicYearService
             throw new RuntimeException("Tahun ajaran {$targetYear->name} tidak berstatus persiapan.");
         }
 
-        return DB::transaction(function () use ($targetYear) {
+        return \App\Observers\AuditActivityObserver::withoutAudit(fn (): array => DB::transaction(function () use ($targetYear) {
             $previousActiveYear = AcademicYear::getActive();
 
             // 1. Ambil seluruh riwayat pemetaan di tahun ajaran baru
@@ -419,7 +419,7 @@ class AcademicYearService
                 'mutasi_count' => $mutasiCount,
                 'total_processed' => $histories->count(),
             ];
-        });
+        }));
     }
 }
 

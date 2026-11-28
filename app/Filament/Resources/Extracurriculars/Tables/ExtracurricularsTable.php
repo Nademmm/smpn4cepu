@@ -53,6 +53,7 @@ class ExtracurricularsTable
                     ->sortable(),
             ])
             ->defaultSort('display_order', 'asc')
+            ->reorderable('display_order')
             ->filters([
                 SelectFilter::make('category')
                     ->label('Filter Kategori')

@@ -58,6 +58,7 @@ class SchoolDocumentsTable
                     ->sortable(),
             ])
             ->defaultSort('display_order', 'asc')
+            ->reorderable('display_order')
             ->recordActions([
                 EditAction::make(),
                 PermanentDeleteActionHelper::deleteMenu(DeleteAction::make()),

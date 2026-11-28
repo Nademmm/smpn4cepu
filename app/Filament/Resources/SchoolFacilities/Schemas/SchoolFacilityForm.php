@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SchoolFacilities\Schemas;
 
+use App\Models\SchoolFacility;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
@@ -38,8 +39,10 @@ class SchoolFacilityForm
                 TextInput::make('display_order')
                     ->label('Nomor Urut Tampilan')
                     ->numeric()
-                    ->default(0)
-                    ->helperText('Angka urutan tampil di halaman fasilitas'),
+                    ->minValue(1)
+                    ->default(fn (): int => SchoolFacility::nextDisplayOrder())
+                    ->required()
+                    ->helperText('Jika diisi nomor yang sudah terpakai, urutan data lain otomatis bergeser turun.'),
             ]);
     }
 }

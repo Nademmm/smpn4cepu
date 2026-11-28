@@ -2,6 +2,7 @@
 
 use App\Enums\PostCategory;
 use App\Models\Achievement;
+use App\Models\Book;
 use App\Models\Extracurricular;
 use App\Models\LearningMaterial;
 use App\Models\LibraryBook;
@@ -362,22 +363,53 @@ Route::middleware('auth')->group(function () {
         }
 
         $code = trim((string) $request->input('code'));
+        $bookBarcode = trim((string) $request->input('book_barcode', ''));
+        $condition = trim((string) $request->input('condition', \App\Models\BookCopy::CONDITION_GOOD));
+        $conditionNote = trim((string) $request->input('condition_note', ''));
         $action = (string) $request->input('circulation_action', 'auto');
 
         if (empty($code)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Kode tiket sirkulasi wajib diisi.',
+                'message' => 'Kode tiket sirkulasi atau barcode buku wajib diisi.',
             ], 422);
         }
 
         $ticket = $loanService->findByCode($code);
         if (! $ticket) {
+            $copy = $loanService->findCopyByBarcode($code);
+            if ($copy) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Barcode buku \"{$copy->barcode}\" ({$copy->book?->title}) berstatus \"{$copy->status_label}\" dan tidak sedang dipinjam pada transaksi aktif.",
+                ], 422);
+            }
+
             return response()->json([
                 'success' => false,
-                'message' => "Tiket sirkulasi '{$code}' tidak ditemukan di sistem perpustakaan.",
+                'message' => "Tiket sirkulasi atau barcode buku '{$code}' tidak ditemukan di sistem perpustakaan.",
             ], 404);
         }
+
+        $buildTicketPayload = function (\App\Models\BookReservation $r): array {
+            return [
+                'code' => $r->reservation_code,
+                'borrower_name' => $r->borrower_name,
+                'borrower_class' => $r->borrower_class,
+                'borrower_nisn' => $r->borrower_nisn,
+                'book_title' => $r->book?->title,
+                'copy_barcode' => $r->bookCopy?->barcode,
+                'copy_number' => $r->bookCopy?->copy_number,
+                'return_condition' => $r->return_condition,
+                'status' => $r->status,
+                'status_label' => $r->status_label,
+                'status_color' => $r->status_color,
+                'pickup_date' => $r->pickup_date?->format('d M Y'),
+                'due_date' => $r->due_date?->format('d M Y'),
+                'is_overdue' => $r->is_overdue,
+                'days_late' => $r->days_late,
+            ];
+        };
 
         try {
             $message = '';
@@ -385,33 +417,40 @@ Route::middleware('auth')->group(function () {
 
             if ($action === 'auto') {
                 if ($ticket->status === \App\Models\BookReservation::STATUS_PENDING) {
-                    $loanService->handOver($ticket, $user->id);
-                    $message = "Buku fisik '{$ticket->book?->title}' berhasil diserahkan kepada {$ticket->borrower_name} ({$ticket->borrower_class}).";
+                    $loanService->handOver($ticket, $user->id, $bookBarcode !== '' ? $bookBarcode : null);
+                    $ticket->refresh();
+                    $copyInfo = $ticket->bookCopy ? " (Eksemplar {$ticket->bookCopy->barcode})" : '';
+                    $message = "Buku fisik '{$ticket->book?->title}'{$copyInfo} berhasil diserahkan kepada {$ticket->borrower_name} ({$ticket->borrower_class}).";
                     $actionDone = 'diserahkan';
                 } elseif ($ticket->status === \App\Models\BookReservation::STATUS_BORROWED) {
-                    $loanService->receiveReturn($ticket, $user->id);
-                    $message = "Buku fisik '{$ticket->book?->title}' dari {$ticket->borrower_name} telah diterima kembali ke rak. Stok bertambah +1 eksemplar.";
+                    $loanService->receiveReturn(
+                        $ticket,
+                        $user->id,
+                        $conditionNote !== '' ? $conditionNote : null,
+                        $condition !== '' ? $condition : \App\Models\BookCopy::CONDITION_GOOD,
+                    );
+                    $message = "Buku fisik '{$ticket->book?->title}' dari {$ticket->borrower_name} telah diterima kembali ke rak.";
                     $actionDone = 'dikembalikan';
                 } else {
                     return response()->json([
                         'success' => false,
                         'message' => "Tiket {$ticket->reservation_code} saat ini berstatus '{$ticket->status_label}'. Tidak ada aksi otomatis yang dijalankan.",
-                        'ticket' => [
-                            'code' => $ticket->reservation_code,
-                            'borrower_name' => $ticket->borrower_name,
-                            'borrower_class' => $ticket->borrower_class,
-                            'book_title' => $ticket->book?->title,
-                            'status' => $ticket->status,
-                            'status_label' => $ticket->status_label,
-                        ],
+                        'ticket' => $buildTicketPayload($ticket),
                     ]);
                 }
             } elseif ($action === 'hand_over') {
-                $loanService->handOver($ticket, $user->id);
-                $message = "Buku fisik berhasil diserahkan kepada {$ticket->borrower_name}.";
+                $loanService->handOver($ticket, $user->id, $bookBarcode !== '' ? $bookBarcode : null);
+                $ticket->refresh();
+                $copyInfo = $ticket->bookCopy ? " (Eks #{$ticket->bookCopy->copy_number}: {$ticket->bookCopy->barcode})" : '';
+                $message = "Buku fisik{$copyInfo} berhasil diserahkan kepada {$ticket->borrower_name}.";
                 $actionDone = 'diserahkan';
             } elseif ($action === 'return') {
-                $loanService->receiveReturn($ticket, $user->id);
+                $loanService->receiveReturn(
+                    $ticket,
+                    $user->id,
+                    $conditionNote !== '' ? $conditionNote : null,
+                    $condition !== '' ? $condition : \App\Models\BookCopy::CONDITION_GOOD,
+                );
                 $message = "Buku fisik berhasil diterima kembali dari {$ticket->borrower_name}.";
                 $actionDone = 'dikembalikan';
             } elseif ($action === 'renew') {
@@ -419,49 +458,28 @@ Route::middleware('auth')->group(function () {
                 $message = "Masa peminjaman tiket {$ticket->reservation_code} berhasil diperpanjang +7 hari.";
                 $actionDone = 'diperpanjang';
             } else {
-                $message = "Data tiket ditemukan: {$ticket->borrower_name} ({$ticket->borrower_class}) [{$ticket->status_label}]";
+                $overdueText = $ticket->is_overdue ? " (Terlambat {$ticket->days_late} hari)" : '';
+                $message = "Data transaksi ditemukan: {$ticket->borrower_name} ({$ticket->borrower_class}) [{$ticket->status_label}]{$overdueText}";
                 $actionDone = 'info';
             }
 
             $ticket->refresh();
+            $ticket->loadMissing(['book', 'bookCopy']);
 
             return response()->json([
                 'success' => true,
                 'message' => $message,
                 'action_done' => $actionDone,
-                'ticket' => [
-                    'code' => $ticket->reservation_code,
-                    'borrower_name' => $ticket->borrower_name,
-                    'borrower_class' => $ticket->borrower_class,
-                    'borrower_nisn' => $ticket->borrower_nisn,
-                    'book_title' => $ticket->book?->title,
-                    'status' => $ticket->status,
-                    'status_label' => $ticket->status_label,
-                    'status_color' => $ticket->status_color,
-                    'pickup_date' => $ticket->pickup_date?->format('d M Y'),
-                    'due_date' => $ticket->due_date?->format('d M Y'),
-                    'is_overdue' => $ticket->is_overdue,
-                    'days_late' => $ticket->days_late,
-                ],
+                'ticket' => $buildTicketPayload($ticket),
             ]);
         } catch (\DomainException $e) {
             $ticket->refresh();
+            $ticket->loadMissing(['book', 'bookCopy']);
 
             return response()->json([
                 'success' => false,
                 'message' => $e->getMessage(),
-                'ticket' => [
-                    'code' => $ticket->reservation_code,
-                    'borrower_name' => $ticket->borrower_name,
-                    'borrower_class' => $ticket->borrower_class,
-                    'borrower_nisn' => $ticket->borrower_nisn,
-                    'book_title' => $ticket->book?->title,
-                    'status' => $ticket->status,
-                    'status_label' => $ticket->status_label,
-                    'status_color' => $ticket->status_color,
-                    'pickup_date' => $ticket->pickup_date?->format('d M Y'),
-                    'due_date' => $ticket->due_date?->format('d M Y'),
-                ],
+                'ticket' => $buildTicketPayload($ticket),
             ], 422);
         } catch (\Throwable $e) {
             return response()->json([
@@ -470,6 +488,164 @@ Route::middleware('auth')->group(function () {
             ], 500);
         }
     })->name('admin.circulation.process-scan');
+
+    // 11e. Generator & Lembar Cetak Stiker Barcode Buku Fisik per Eksemplar (Khusus Super Admin & Staf Perpus)
+    Route::get('/admin/books/barcode-print', function (Request $request) {
+        /** @var \App\Models\User|null $user */
+        $user = $request->user();
+        if (! $user || ! $user->hasAnyRole(['super_admin', 'staf_perpus'])) {
+            abort(403, 'Hanya Petugas Perpustakaan dan Super Admin yang berwenang mencetak label barcode.');
+        }
+
+        $format = $request->query('format') === 'both' ? 'both' : 'barcode';
+        $showCopyNumber = (bool) ((int) $request->query('copy_number', 1));
+        $labels = [];
+        $maxLabels = 300;
+        $isCapped = false;
+
+        $rawCopyIds = array_values(array_unique(array_filter(
+            array_map('intval', explode(',', (string) $request->query('copy_ids', ''))),
+            fn (int $id): bool => $id > 0
+        )));
+
+        if (! empty($rawCopyIds)) {
+            $selectedCopies = \App\Models\BookCopy::with('book')
+                ->whereIn('id', array_slice($rawCopyIds, 0, $maxLabels))
+                ->orderBy('book_id')
+                ->orderBy('copy_number')
+                ->get();
+
+            foreach ($selectedCopies as $copy) {
+                if (! $copy->book) {
+                    continue;
+                }
+                if (count($labels) >= $maxLabels) {
+                    $isCapped = true;
+                    break;
+                }
+
+                $labels[] = [
+                    'title' => $copy->book->title,
+                    'author' => $copy->book->author ?: 'Perpustakaan SMPN 4 Cepu',
+                    'category' => $copy->book->category_label,
+                    'code' => $copy->barcode,
+                    'barcode_svg' => $copy->barcode_svg,
+                    'qr_svg' => $format === 'both' ? $copy->book->barcode_qr_svg : null,
+                    'copy_label' => $showCopyNumber ? 'Eks #' . $copy->copy_number : null,
+                ];
+            }
+
+            $booksCount = $selectedCopies->pluck('book_id')->unique()->count();
+
+            return view('admin.books.barcode-print', [
+                'labels' => $labels,
+                'booksCount' => $booksCount,
+                'isCapped' => $isCapped,
+            ]);
+        }
+
+        $rawIds = array_values(array_unique(array_filter(
+            array_map('intval', explode(',', (string) $request->query('books', ''))),
+            fn (int $id): bool => $id > 0
+        )));
+
+        $books = empty($rawIds)
+            ? collect()
+            : Book::whereIn('id', array_slice($rawIds, 0, 100))->orderBy('title')->get();
+
+        $copiesMode = in_array($request->query('copies_mode'), ['one', 'stock', 'custom'], true)
+            ? (string) $request->query('copies_mode')
+            : 'one';
+        $customCopies = max(1, min(100, (int) $request->query('copies', 1)));
+
+        foreach ($books as $book) {
+            // Pastikan eksemplar unik sudah terbuat minimal sejumlah stok fisik saat ini.
+            if ((int) $book->physical_stock > 0) {
+                $book->syncCopiesToStock();
+            }
+
+            $allCopies = $book->copies()
+                ->whereNotIn('status', [\App\Models\BookCopy::STATUS_LOST])
+                ->orderBy('copy_number')
+                ->get();
+
+            $targetCount = match ($copiesMode) {
+                'stock' => max(1, $allCopies->count(), (int) $book->physical_stock),
+                'custom' => $customCopies,
+                default => 1,
+            };
+
+            $qrSvg = $format === 'both' ? $book->barcode_qr_svg : null;
+
+            for ($i = 0; $i < $targetCount; $i++) {
+                if (count($labels) >= $maxLabels) {
+                    $isCapped = true;
+                    break 2;
+                }
+
+                $copy = $allCopies->get($i);
+                if ($copy) {
+                    $code = $copy->barcode;
+                    $barcodeSvg = $copy->barcode_svg;
+                    $copyNumber = (int) $copy->copy_number;
+                } else {
+                    // Fallback aman bila jumlah custom melebihi jumlah eksemplar di DB.
+                    $copyNumber = $i + 1;
+                    $code = $targetCount === 1
+                        ? $book->barcode_code
+                        : sprintf('%s-%02d', substr($book->barcode_code, 0, 48), $copyNumber);
+                    $barcodeSvg = \App\Services\BarcodeService::generateCode128Svg($code, 54, 2, true);
+                }
+
+                $labels[] = [
+                    'title' => $book->title,
+                    'author' => $book->author ?: 'Perpustakaan SMPN 4 Cepu',
+                    'category' => $book->category_label,
+                    'code' => $code,
+                    'barcode_svg' => $barcodeSvg,
+                    'qr_svg' => $qrSvg,
+                    'copy_label' => ($showCopyNumber && ($targetCount > 1 || $copy !== null)) ? "Eks #{$copyNumber}" : null,
+                ];
+            }
+        }
+
+        return view('admin.books.barcode-print', [
+            'labels' => $labels,
+            'booksCount' => $books->count(),
+            'isCapped' => $isCapped,
+        ]);
+    })->name('admin.books.barcode-print');
+
+    Route::get('/admin/books/{book}/barcode-svg', function (Request $request, Book $book) {
+        /** @var \App\Models\User|null $user */
+        $user = $request->user();
+        if (! $user || ! $user->hasAnyRole(['super_admin', 'staf_perpus'])) {
+            abort(403, 'Hanya Petugas Perpustakaan dan Super Admin yang berwenang mengunduh barcode buku.');
+        }
+
+        $filename = 'barcode-' . ($book->slug ?: $book->id) . '.svg';
+
+        return response($book->barcode_svg, 200, [
+            'Content-Type' => 'image/svg+xml; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ]);
+    })->name('admin.books.barcode-svg');
+
+    Route::get('/admin/book-copies/{copy}/barcode-svg', function (Request $request, \App\Models\BookCopy $copy) {
+        /** @var \App\Models\User|null $user */
+        $user = $request->user();
+        if (! $user || ! $user->hasAnyRole(['super_admin', 'staf_perpus'])) {
+            abort(403, 'Hanya Petugas Perpustakaan dan Super Admin yang berwenang mengunduh barcode eksemplar.');
+        }
+
+        $safeCode = preg_replace('/[^A-Za-z0-9\-_]/', '-', (string) $copy->barcode);
+        $filename = 'barcode-' . $safeCode . '.svg';
+
+        return response($copy->barcode_svg, 200, [
+            'Content-Type' => 'image/svg+xml; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ]);
+    })->name('admin.book-copies.barcode-svg');
 });
 
 // 12. Berita & Informasi

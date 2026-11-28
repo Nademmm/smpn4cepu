@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\Books\Schemas;
 
 use App\Enums\BookCategory;
+use App\Models\Book;
+use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -68,9 +70,17 @@ class BookForm
                                     ->default((int) date('Y')),
 
                                 TextInput::make('isbn')
-                                    ->label('Nomor ISBN / Barcode')
-                                    ->placeholder('Contoh: 978-602-xxx-xxx-x')
-                                    ->maxLength(30),
+                                    ->label('Nomor ISBN / Kode Barcode')
+                                    ->placeholder('Contoh: 978-602-xxx-xxx-x atau klik Generate')
+                                    ->maxLength(30)
+                                    ->helperText('Jika dikosongkan, sistem otomatis memakai kode inventaris SMP4-BK-XXXX saat mencetak label barcode.')
+                                    ->suffixAction(
+                                        Action::make('generateBarcodeCode')
+                                            ->label('Buat Kode')
+                                            ->icon('heroicon-o-qr-code')
+                                            ->tooltip('Buat kode barcode inventaris otomatis')
+                                            ->action(fn (Set $set) => $set('isbn', Book::generateInventoryCode()))
+                                    ),
 
                                 TextInput::make('page_count')
                                     ->label('Jumlah Halaman')

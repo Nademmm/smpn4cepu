@@ -202,12 +202,14 @@ class StudentsTable
                             return;
                         }
 
-                        $record->update(['student_class' => $newClass]);
+                        \App\Observers\AuditActivityObserver::withoutAudit(function () use ($record, $newClass, $oldClass): void {
+                            $record->update(['student_class' => $newClass]);
 
-                        if ($oldClass !== '-') {
-                            User::syncSingleRombelStatistic((string) $oldClass);
-                        }
-                        User::syncSingleRombelStatistic((string) $newClass);
+                            if ($oldClass !== '-') {
+                                User::syncSingleRombelStatistic((string) $oldClass);
+                            }
+                            User::syncSingleRombelStatistic((string) $newClass);
+                        });
 
                         /** @var User|null $actor */
                         $actor = Auth::user();
@@ -247,9 +249,9 @@ class StudentsTable
                         ->modalHeading('Reset Kata Sandi Siswa?')
                         ->modalDescription(fn (User $record): string => "Kata sandi untuk {$record->name} (NISN: {$record->nisn}) akan dikembalikan ke default: password123")
                         ->action(function (User $record): void {
-                            $record->update([
+                            \App\Observers\AuditActivityObserver::withoutAudit(fn () => $record->update([
                                 'password' => Hash::make('password123', ['rounds' => 10]),
-                            ]);
+                            ]));
 
                             /** @var User|null $actor */
                             $actor = Auth::user();

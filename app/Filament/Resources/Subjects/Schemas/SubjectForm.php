@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\Subjects\Schemas;
 
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 
 class SubjectForm
 {
@@ -26,15 +28,27 @@ class SubjectForm
 
                 Select::make('teachers')
                     ->label('Guru Pengampu Mata Pelajaran')
+                    ->visibleOn('create')
                     ->relationship(
                         'teachers',
                         'name',
-                        fn (Builder $query) => $query->whereHas('roles', fn ($q) => $q->where('name', 'guru'))->orWhereNotNull('nip')
+                        fn (Builder $query) => $query
+                            ->where(fn (Builder $q): Builder => $q
+                                ->whereHas('roles', fn (Builder $r): Builder => $r->where('name', 'guru'))
+                                ->orWhereNotNull('nip'))
+                            ->distinct()
+                            ->orderBy('name')
                     )
                     ->multiple()
                     ->searchable()
                     ->preload()
-                    ->helperText('Tentukan guru yang mengampu mapel ini. Saat guru membuat materi atau bank soal, mapel akan otomatis terpilih secara default.'),
+                    ->helperText('Pilih guru awal saat membuat mapel. Pengaturan rombel detail (misal 8A, 8C) diatur pada tab di halaman Ubah.'),
+
+                Placeholder::make('teacher_assignment_hint')
+                    ->label('Penugasan Guru & Rombel Mengajar')
+                    ->visibleOn('edit')
+                    ->columnSpanFull()
+                    ->content(new HtmlString('Atur daftar guru pengampu beserta pembagian tingkat & rombel kelas (misalnya <strong>Kelas 8 -> 8A, 8C</strong>) pada tabel <strong>Penugasan Guru & Rombel Mengajar</strong> di bawah formulir ini.')),
             ]);
     }
 }

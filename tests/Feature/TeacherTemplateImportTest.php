@@ -561,6 +561,29 @@ class TeacherTemplateImportTest extends TestCase
             'created_by' => $teacherA->id,
         ]);
 
+        LearningMaterial::create([
+            'subject_id' => $subject->id,
+            'grade_level' => 8,
+            'target_classes' => null,
+            'title' => 'Materi Kelas 8 Umum',
+            'slug' => 'materi-kls-8-umum-' . uniqid(),
+            'summary' => 'Materi kelas 8',
+            'is_active' => true,
+            'created_by' => $teacherA->id,
+        ]);
+
+        $bank8All = QuestionBank::create([
+            'subject_id' => $subject->id,
+            'grade_level' => 8,
+            'target_classes' => null,
+            'title' => 'Ujian Kelas 8 Umum',
+            'duration_minutes' => 30,
+            'passing_grade' => 75,
+            'access_code' => 'KLS8',
+            'is_active' => true,
+            'created_by' => $teacherA->id,
+        ]);
+
         /** @var User $student7A */
         $student7A = User::factory()->create(['student_class' => '7A', 'status' => 'aktif']);
         $student7A->assignRole('siswa');
@@ -569,13 +592,37 @@ class TeacherTemplateImportTest extends TestCase
         $student7D = User::factory()->create(['student_class' => '7D', 'status' => 'aktif']);
         $student7D->assignRole('siswa');
 
-        $this->actingAs($student7A)->get('/belajar/materi')->assertOk()->assertSee('Materi Khusus Rombel 7A-7B');
-        $this->actingAs($student7A)->get('/belajar/latihan-soal')->assertOk()->assertSee('Ujian Khusus Rombel 7A-7B');
+        $this->actingAs($student7A)->get('/belajar/materi')
+            ->assertOk()
+            ->assertSee('Materi Khusus Rombel 7A-7B')
+            ->assertSee('Kelas VII (7)')
+            ->assertDontSee('Kelas VIII (8)')
+            ->assertDontSee('Kelas IX (9)')
+            ->assertDontSee('Semua Kelas')
+            ->assertDontSee('Materi Kelas 8 Umum');
+
+        $this->actingAs($student7A)->get('/belajar/latihan-soal')
+            ->assertOk()
+            ->assertSee('Ujian Khusus Rombel 7A-7B')
+            ->assertSee('Kelas VII (7)')
+            ->assertDontSee('Kelas VIII (8)')
+            ->assertDontSee('Kelas IX (9)')
+            ->assertDontSee('Semua Angkatan')
+            ->assertDontSee('Ujian Kelas 8 Umum');
+
         $this->actingAs($student7A)->get('/belajar/latihan-soal/' . $bank7A->id)->assertOk();
+        $this->actingAs($student7A)->get('/belajar/latihan-soal/' . $bank8All->id)->assertStatus(403);
 
         $this->actingAs($student7D)->get('/belajar/materi')->assertOk()->assertDontSee('Materi Khusus Rombel 7A-7B');
         $this->actingAs($student7D)->get('/belajar/latihan-soal')->assertOk()->assertDontSee('Ujian Khusus Rombel 7A-7B');
         $this->actingAs($student7D)->get('/belajar/latihan-soal/' . $bank7A->id)->assertStatus(403);
+
+        // Guru tetap dapat melihat seluruh filter angkatan pada portal belajar
+        $this->actingAs($teacherA)->get('/belajar/latihan-soal')
+            ->assertOk()
+            ->assertSee('Semua Angkatan')
+            ->assertSee('Kelas VIII (8)')
+            ->assertSee('Kelas IX (9)');
 
         // Export Rekap Nilai (.xlsx) on ListQuizAttempts for Guru
         Livewire::actingAs($teacherA)

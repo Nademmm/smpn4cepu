@@ -53,6 +53,8 @@ class AchievementsTable
                     ->sortable(),
             ])
             ->defaultSort('event_date', 'desc')
+            ->defaultSort('display_order', 'asc')
+            ->reorderable('display_order')
             ->filters([
                 SelectFilter::make('level')
                     ->label('Tingkat')

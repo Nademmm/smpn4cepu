@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Enums\BookCategory;
+use App\Filament\Resources\AcademicYears\Pages\CreateAcademicYear;
+use App\Filament\Resources\AcademicYears\Pages\ListAcademicYears;
 use App\Models\AcademicYear;
+use App\Models\ActivityLog;
 use App\Models\Book;
 use App\Models\BookReservation;
 use App\Models\QuestionBank;
@@ -13,6 +16,7 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Services\AcademicYearService;
 use Carbon\Carbon;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -237,6 +241,132 @@ class AcademicYearTransitionTest extends TestCase
         $this->assertNotNull($loan);
         $this->assertEquals(BookReservation::STATUS_BORROWED, $loan->status);
         $this->assertEquals($gradStudent->id, $loan->user_id);
+    }
+
+    public function test_filament_ui_academic_year_creation_promotion_preview_and_activation_flow(): void
+    {
+        $activeYear = $this->service->getActiveYear();
+
+        /** @var User $naik7A */
+        $naik7A = User::factory()->create([
+            'name' => 'Siswa Uji Naik 8A',
+            'student_class' => '7A',
+            'gender' => 'L',
+            'status' => 'aktif',
+        ]);
+        /** @var User $tinggal7A */
+        $tinggal7A = User::factory()->create([
+            'name' => 'Siswa Uji Tinggal 7A',
+            'student_class' => '7A',
+            'gender' => 'P',
+            'status' => 'aktif',
+        ]);
+        /** @var User $mutasi7A */
+        $mutasi7A = User::factory()->create([
+            'name' => 'Siswa Uji Mutasi 7A',
+            'student_class' => '7A',
+            'gender' => 'L',
+            'status' => 'aktif',
+        ]);
+        /** @var User $lulus9A */
+        $lulus9A = User::factory()->create([
+            'name' => 'Siswa Uji Lulus 9A',
+            'student_class' => '9A',
+            'gender' => 'P',
+            'status' => 'aktif',
+        ]);
+
+        $this->actingAs($this->admin);
+
+        // 1. Pada tahun ajaran aktif, tombol kenaikan massal TIDAK boleh tampil
+        Livewire::test(ListAcademicYears::class)
+            ->assertTableActionHidden('planClassPromotion', $activeYear)
+            ->assertTableActionHidden('previewTransition', $activeYear)
+            ->assertTableActionHidden('activateYear', $activeYear);
+
+        // 2. Buat Tahun Ajaran Persiapan 2027/2028 melalui halaman CreateAcademicYear
+        Livewire::test(CreateAcademicYear::class)
+            ->fillForm([
+                'name' => '2027/2028',
+                'semester' => 'ganjil',
+                'status' => 'persiapan',
+                'start_date' => '2027-07-15',
+                'end_date' => '2028-06-30',
+                'description' => 'Simulasi tahun ajaran baru',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $planningYear = AcademicYear::where('name', '2027/2028')->firstOrFail();
+        $this->assertTrue($planningYear->isPlanning());
+
+        // 3. Tahun ajaran persiapan memunculkan seluruh tombol pengaturan kenaikan massal
+        Livewire::test(ListAcademicYears::class)
+            ->assertTableActionVisible('planClassPromotion', $planningYear)
+            ->assertTableActionVisible('previewTransition', $planningYear)
+            ->assertTableActionVisible('activateYear', $planningYear)
+            // 4. Jalankan "Atur Kenaikan Kelas" rombel 7A -> 8A dengan 2 pengecualian siswa
+            ->callTableAction('planClassPromotion', $planningYear, data: [
+                'source_class' => '7A',
+                'default_action' => '8A',
+                'student_overrides' => [
+                    [
+                        'student_id' => $tinggal7A->id,
+                        'action' => 'tinggal_kelas',
+                        'custom_class' => '7A',
+                        'notes' => 'Mengulang kelas 7A',
+                    ],
+                    [
+                        'student_id' => $mutasi7A->id,
+                        'action' => 'mutasi_keluar',
+                        'custom_class' => null,
+                        'notes' => 'Pindah sekolah mengikuti orang tua',
+                    ],
+                ],
+            ])
+            ->assertHasNoTableActionErrors()
+            // 5. Jalankan "Atur Kenaikan Kelas" rombel 9A -> Lulus Sekolah (Alumni)
+            ->callTableAction('planClassPromotion', $planningYear, data: [
+                'source_class' => '9A',
+                'default_action' => 'lulus',
+                'student_overrides' => [],
+            ])
+            ->assertHasNoTableActionErrors()
+            // 6. Pastikan modal "Pratinjau Kenaikan" dapat dibuka tanpa error lalu eksekusi "Aktifkan Tahun Ajaran"
+            ->mountTableAction('previewTransition', $planningYear)
+            ->unmountTableAction()
+            ->callTableAction('activateYear', $planningYear)
+            ->assertHasNoTableActionErrors();
+
+        // Verifikasi konten view modal pratinjau sebelum aktivasi
+        $previewHtml = view('filament.academic-years.preview-modal', [
+            'preview' => $this->service->previewYearTransition($planningYear->id),
+        ])->render();
+        $this->assertStringContainsString('Tinggal Kelas', $previewHtml);
+        $this->assertStringContainsString('Lulus (Calon Alumni)', $previewHtml);
+
+        // 8. Verifikasi hasil akhir transaksi di database
+        $this->assertSame('ditutup', $activeYear->fresh()->status);
+        $this->assertSame('aktif', $planningYear->fresh()->status);
+
+        $this->assertSame('8A', $naik7A->fresh()->student_class);
+        $this->assertSame('aktif', $naik7A->fresh()->status);
+
+        $this->assertSame('7A', $tinggal7A->fresh()->student_class);
+        $this->assertSame('aktif', $tinggal7A->fresh()->status);
+
+        $this->assertNull($mutasi7A->fresh()->student_class);
+        $this->assertSame('mutasi_keluar', $mutasi7A->fresh()->status);
+
+        $this->assertNull($lulus9A->fresh()->student_class);
+        $this->assertSame('alumni', $lulus9A->fresh()->status);
+
+        $this->assertDatabaseHas('activity_logs', [
+            'action' => 'activate_academic_year',
+            'module' => 'Tahun Ajaran',
+            'subject_type' => AcademicYear::class,
+            'subject_id' => $planningYear->id,
+        ]);
     }
 }
 

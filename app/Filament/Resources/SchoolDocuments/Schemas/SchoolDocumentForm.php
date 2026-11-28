@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SchoolDocuments\Schemas;
 
+use App\Models\SchoolDocument;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -37,8 +38,10 @@ class SchoolDocumentForm
                 TextInput::make('display_order')
                     ->label('Urutan Tampilan')
                     ->numeric()
-                    ->default(0)
-                    ->required(),
+                    ->minValue(1)
+                    ->default(fn (): int => SchoolDocument::nextDisplayOrder())
+                    ->required()
+                    ->helperText('Jika diisi nomor yang sudah terpakai, urutan data lain otomatis bergeser turun.'),
 
                 Textarea::make('description')
                     ->label('Deskripsi Singkat Dokumen')
