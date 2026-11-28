@@ -3,10 +3,10 @@
 namespace App\Filament\Resources\LearningMaterials\Pages;
 
 use App\Filament\Resources\LearningMaterials\LearningMaterialResource;
+use App\Support\PermanentDeleteActionHelper;
 use App\Support\SubjectPermissionFormHelper;
 use App\Support\TemplateImportUiHelper;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
 
@@ -26,7 +26,7 @@ class EditLearningMaterial extends EditRecord
     {
         return [
             DeleteAction::make(),
-            ForceDeleteAction::make(),
+            PermanentDeleteActionHelper::pageAction('Materi Pelajaran'),
             RestoreAction::make(),
         ];
     }

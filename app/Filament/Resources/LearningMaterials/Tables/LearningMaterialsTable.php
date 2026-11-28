@@ -2,31 +2,20 @@
 
 namespace App\Filament\Resources\LearningMaterials\Tables;
 
-use App\Models\User;
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\ForceDeleteAction;
-use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
-use Illuminate\Support\Facades\Auth;
 
 class LearningMaterialsTable
 {
-    public static function isSuperAdmin(): bool
-    {
-        /** @var User|null $user */
-        $user = Auth::user();
-
-        return $user instanceof User && $user->hasRole('super_admin');
-    }
-
     public static function configure(Table $table): Table
     {
         return $table
@@ -76,16 +65,13 @@ class LearningMaterialsTable
                     ->label('Pulihkan')
                     ->modalHeading('Pulihkan Materi Pelajaran?')
                     ->modalDescription('Materi ini akan dikembalikan ke status aktif dan dapat kembali diakses oleh siswa.'),
-                ForceDeleteAction::make()
-                    ->label('Hapus Permanen')
-                    ->visible(fn (): bool => static::isSuperAdmin()),
+                PermanentDeleteActionHelper::tableAction('Materi Pelajaran'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
                     RestoreBulkAction::make(),
-                    ForceDeleteBulkAction::make()
-                        ->visible(fn (): bool => static::isSuperAdmin()),
+                    PermanentDeleteActionHelper::bulkAction('Materi Pelajaran'),
                 ]),
             ]);
     }

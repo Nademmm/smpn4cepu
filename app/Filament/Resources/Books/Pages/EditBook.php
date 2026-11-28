@@ -3,8 +3,8 @@
 namespace App\Filament\Resources\Books\Pages;
 
 use App\Filament\Resources\Books\BookResource;
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
 
@@ -16,7 +16,7 @@ class EditBook extends EditRecord
     {
         return [
             DeleteAction::make(),
-            ForceDeleteAction::make(),
+            PermanentDeleteActionHelper::pageAction('Data Buku'),
             RestoreAction::make(),
         ];
     }

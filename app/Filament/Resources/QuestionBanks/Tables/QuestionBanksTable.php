@@ -3,8 +3,8 @@
 namespace App\Filament\Resources\QuestionBanks\Tables;
 
 use App\Models\QuestionBank;
-use App\Models\User;
 use App\Services\QuestionImportService;
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Illuminate\Support\Str;
@@ -12,8 +12,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\ForceDeleteAction;
-use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Tables\Columns\IconColumn;
@@ -21,18 +19,9 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
-use Illuminate\Support\Facades\Auth;
 
 class QuestionBanksTable
 {
-    public static function isSuperAdmin(): bool
-    {
-        /** @var User|null $user */
-        $user = Auth::user();
-
-        return $user instanceof User && $user->hasRole('super_admin');
-    }
-
     public static function configure(Table $table): Table
     {
         return $table
@@ -135,16 +124,13 @@ class QuestionBanksTable
                     ->label('Pulihkan')
                     ->modalHeading('Pulihkan Paket Soal?')
                     ->modalDescription('Paket soal dan seluruh butir pertanyaan terkait akan dikembalikan ke status aktif dan dapat diakses kembali oleh siswa.'),
-                ForceDeleteAction::make()
-                    ->label('Hapus Permanen')
-                    ->visible(fn (): bool => static::isSuperAdmin()),
+                PermanentDeleteActionHelper::tableAction('Bank Soal'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
                     RestoreBulkAction::make(),
-                    ForceDeleteBulkAction::make()
-                        ->visible(fn (): bool => static::isSuperAdmin()),
+                    PermanentDeleteActionHelper::bulkAction('Bank Soal'),
                 ]),
             ]);
     }

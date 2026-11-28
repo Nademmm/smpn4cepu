@@ -3,8 +3,8 @@
 namespace App\Filament\Resources\LibraryBooks\Pages;
 
 use App\Filament\Resources\LibraryBooks\LibraryBookResource;
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
 
@@ -16,7 +16,7 @@ class EditLibraryBook extends EditRecord
     {
         return [
             DeleteAction::make(),
-            ForceDeleteAction::make(),
+            PermanentDeleteActionHelper::pageAction('Koleksi Buku'),
             RestoreAction::make(),
         ];
     }
