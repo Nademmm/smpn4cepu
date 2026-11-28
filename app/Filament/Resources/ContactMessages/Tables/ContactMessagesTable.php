@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ContactMessages\Tables;
 
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -61,7 +62,7 @@ class ContactMessagesTable
                     ])),
                 EditAction::make()
                     ->label('Rincian & Disposisi'),
-                DeleteAction::make(),
+                PermanentDeleteActionHelper::deleteMenu(DeleteAction::make()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

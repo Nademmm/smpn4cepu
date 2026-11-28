@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ElectionVotes\Tables;
 
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -64,15 +65,24 @@ class ElectionVotesTable
                     ->preload(),
             ])
             ->recordActions([
-                DeleteAction::make()
-                    ->label('Batalkan Suara')
-                    ->modalHeading('Batalkan & Reset Suara Ini?')
-                    ->modalDescription('Suara ini akan dihapus dari kotak suara, total suara paslon akan dikurangi 1, dan perangkat/akun terkait dapat melakukan pemilihan ulang.'),
+                PermanentDeleteActionHelper::deleteMenu(
+                    DeleteAction::make()
+                        ->label('Batalkan Suara'),
+                    entityLabel: 'Suara Pilketos',
+                    requirePhrase: true,
+                    modalHeading: 'Batalkan & Reset Suara Ini?',
+                    modalDescription: 'Suara ini akan dihapus permanen dari kotak suara, total suara paslon akan dikurangi 1, dan perangkat/akun terkait dapat melakukan pemilihan ulang.',
+                    submitLabel: 'Ya, Batalkan Suara',
+                ),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make()
-                        ->label('Batalkan Suara Terpilih'),
+                    PermanentDeleteActionHelper::guardPermanentBulkDelete(
+                        DeleteBulkAction::make()
+                            ->label('Batalkan Suara Terpilih'),
+                        'Suara Pilketos',
+                        submitLabel: 'Ya, Batalkan Semua Suara',
+                    ),
                 ]),
             ]);
     }

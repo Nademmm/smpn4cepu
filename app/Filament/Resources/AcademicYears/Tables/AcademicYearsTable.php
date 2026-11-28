@@ -5,6 +5,7 @@ namespace App\Filament\Resources\AcademicYears\Tables;
 use App\Models\AcademicYear;
 use App\Models\User;
 use App\Services\AcademicYearService;
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -228,30 +229,35 @@ class AcademicYearsTable
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup Pratinjau'),
 
-                // 3. Aktivasi Tahun Ajaran Baru
-                Action::make('activateYear')
-                    ->label('Aktifkan Tahun Ajaran')
-                    ->icon('heroicon-o-check-circle')
-                    ->color('success')
-                    ->visible(fn (AcademicYear $record): bool => $record->isPlanning())
-                    ->requiresConfirmation()
-                    ->modalHeading(fn (AcademicYear $record): string => "Aktifkan Tahun Ajaran {$record->name}?")
-                    ->modalDescription('PERHATIAN: Mengaktifkan tahun ajaran baru akan menutup tahun berjalan dan menerapkan rombel baru ke seluruh akun siswa. Siswa kelas 9 yang lulus akan menjadi alumni, materi kuis dan pinjaman buku perpustakaan tetap aman tersimpan.')
-                    ->action(function (AcademicYear $record, AcademicYearService $service): void {
-                        $res = $service->activateYear($record->id);
-
-                        Notification::make()
-                            ->title("Tahun Ajaran {$record->name} Berhasil Diaktifkan!")
-                            ->body("Tahun lama ditutup. {$res['students_updated']} siswa naik kelas, {$res['alumni_count']} siswa lulus menjadi alumni, dan statistik rombel telah disinkronkan.")
-                            ->success()
-                            ->send();
-                    }),
-
                 EditAction::make()
                     ->visible(fn (): bool => static::canManageAcademicYears()),
 
-                DeleteAction::make()
-                    ->visible(fn (AcademicYear $record): bool => ! $record->isActive() && static::isSuperAdmin()),
+                PermanentDeleteActionHelper::moreMenu([
+                    // 3. Aktivasi Tahun Ajaran Baru
+                    Action::make('activateYear')
+                        ->label('Aktifkan Tahun Ajaran')
+                        ->icon('heroicon-o-check-circle')
+                        ->color('success')
+                        ->visible(fn (AcademicYear $record): bool => $record->isPlanning())
+                        ->requiresConfirmation()
+                        ->modalHeading(fn (AcademicYear $record): string => "Aktifkan Tahun Ajaran {$record->name}?")
+                        ->modalDescription('PERHATIAN: Mengaktifkan tahun ajaran baru akan menutup tahun berjalan dan menerapkan rombel baru ke seluruh akun siswa. Siswa kelas 9 yang lulus akan menjadi alumni, materi kuis dan pinjaman buku perpustakaan tetap aman tersimpan.')
+                        ->action(function (AcademicYear $record, AcademicYearService $service): void {
+                            $res = $service->activateYear($record->id);
+
+                            Notification::make()
+                                ->title("Tahun Ajaran {$record->name} Berhasil Diaktifkan!")
+                                ->body("Tahun lama ditutup. {$res['students_updated']} siswa naik kelas, {$res['alumni_count']} siswa lulus menjadi alumni, dan statistik rombel telah disinkronkan.")
+                                ->success()
+                                ->send();
+                        }),
+
+                    PermanentDeleteActionHelper::guardPermanentDelete(
+                        DeleteAction::make()
+                            ->visible(fn (AcademicYear $record): bool => ! $record->isActive() && static::isSuperAdmin()),
+                        'Tahun Ajaran',
+                    ),
+                ]),
             ]);
     }
 }

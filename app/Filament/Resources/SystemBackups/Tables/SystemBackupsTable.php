@@ -5,6 +5,7 @@ namespace App\Filament\Resources\SystemBackups\Tables;
 use App\Models\SystemBackup;
 use App\Models\User;
 use App\Services\BackupRecoveryService;
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -134,23 +135,30 @@ class SystemBackupsTable
                         }
                     }),
 
-                DeleteAction::make()
-                    ->label('Hapus')
-                    ->before(function (SystemBackup $record): void {
-                        if ($record->fileExists()) {
-                            Storage::disk($record->disk)->delete($record->filepath);
-                        }
-                    }),
-            ])
-            ->toolbarActions([
-                DeleteBulkAction::make()
-                    ->before(function ($records): void {
-                        foreach ($records as $record) {
+                PermanentDeleteActionHelper::deleteMenu(
+                    DeleteAction::make()
+                        ->label('Hapus')
+                        ->before(function (SystemBackup $record): void {
                             if ($record->fileExists()) {
                                 Storage::disk($record->disk)->delete($record->filepath);
                             }
-                        }
-                    }),
+                        }),
+                    entityLabel: 'Arsip Backup',
+                    requirePhrase: true,
+                ),
+            ])
+            ->toolbarActions([
+                PermanentDeleteActionHelper::guardPermanentBulkDelete(
+                    DeleteBulkAction::make()
+                        ->before(function ($records): void {
+                            foreach ($records as $record) {
+                                if ($record->fileExists()) {
+                                    Storage::disk($record->disk)->delete($record->filepath);
+                                }
+                            }
+                        }),
+                    'Arsip Backup',
+                ),
             ]);
     }
 }

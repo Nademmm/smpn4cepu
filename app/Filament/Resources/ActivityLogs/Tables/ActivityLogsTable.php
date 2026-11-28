@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ActivityLogs\Tables;
 
 use App\Models\ActivityLog;
 use App\Models\User;
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -156,13 +157,20 @@ class ActivityLogsTable
                             ]),
                     ]),
 
-                DeleteAction::make()
-                    ->label('Hapus')
-                    ->visible(fn (): bool => static::isSuperAdmin()),
+                PermanentDeleteActionHelper::deleteMenu(
+                    DeleteAction::make()
+                        ->label('Hapus')
+                        ->visible(fn (): bool => static::isSuperAdmin()),
+                    entityLabel: 'Log Aktivitas',
+                    requirePhrase: true,
+                ),
             ])
             ->toolbarActions([
-                DeleteBulkAction::make()
-                    ->visible(fn (): bool => static::isSuperAdmin()),
+                PermanentDeleteActionHelper::guardPermanentBulkDelete(
+                    DeleteBulkAction::make()
+                        ->visible(fn (): bool => static::isSuperAdmin()),
+                    'Log Aktivitas',
+                ),
             ]);
     }
 }

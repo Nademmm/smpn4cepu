@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Students\Tables;
 use App\Models\ActivityLog;
 use App\Models\User;
 use App\Support\ClassroomOptions;
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -236,44 +237,49 @@ class StudentsTable
                     ->label('Edit')
                     ->visible(fn (): bool => static::canManageStudents()),
 
-                Action::make('resetPassword')
-                    ->label('Reset Sandi')
-                    ->icon('heroicon-o-key')
-                    ->color('warning')
-                    ->visible(fn (): bool => static::canManageStudents())
-                    ->requiresConfirmation()
-                    ->modalHeading('Reset Kata Sandi Siswa?')
-                    ->modalDescription(fn (User $record): string => "Kata sandi untuk {$record->name} (NISN: {$record->nisn}) akan dikembalikan ke default: password123")
-                    ->action(function (User $record): void {
-                        $record->update([
-                            'password' => Hash::make('password123', ['rounds' => 10]),
-                        ]);
+                PermanentDeleteActionHelper::moreMenu([
+                    Action::make('resetPassword')
+                        ->label('Reset Sandi')
+                        ->icon('heroicon-o-key')
+                        ->color('warning')
+                        ->visible(fn (): bool => static::canManageStudents())
+                        ->requiresConfirmation()
+                        ->modalHeading('Reset Kata Sandi Siswa?')
+                        ->modalDescription(fn (User $record): string => "Kata sandi untuk {$record->name} (NISN: {$record->nisn}) akan dikembalikan ke default: password123")
+                        ->action(function (User $record): void {
+                            $record->update([
+                                'password' => Hash::make('password123', ['rounds' => 10]),
+                            ]);
 
-                        /** @var User|null $actor */
-                        $actor = Auth::user();
-                        $actorName = $actor?->name ?? 'Operator';
+                            /** @var User|null $actor */
+                            $actor = Auth::user();
+                            $actorName = $actor?->name ?? 'Operator';
 
-                        ActivityLog::record(
-                            action: 'reset_password',
-                            description: "{$actorName} mereset kata sandi akun Siswa {$record->name} (NISN: {$record->nisn}).",
-                            reason: 'Reset kata sandi default ke password123',
-                            subject: $record,
-                            properties: [
-                                'nisn' => $record->nisn,
-                                'name' => $record->name,
-                            ],
-                            module: 'Keamanan & Akun'
-                        );
+                            ActivityLog::record(
+                                action: 'reset_password',
+                                description: "{$actorName} mereset kata sandi akun Siswa {$record->name} (NISN: {$record->nisn}).",
+                                reason: 'Reset kata sandi default ke password123',
+                                subject: $record,
+                                properties: [
+                                    'nisn' => $record->nisn,
+                                    'name' => $record->name,
+                                ],
+                                module: 'Keamanan & Akun'
+                            );
 
-                        Notification::make()
-                            ->title("Sandi {$record->name} berhasil direset ke: password123")
-                            ->success()
-                            ->send();
-                    }),
+                            Notification::make()
+                                ->title("Sandi {$record->name} berhasil direset ke: password123")
+                                ->success()
+                                ->send();
+                        }),
 
-                DeleteAction::make()
-                    ->label('Hapus')
-                    ->visible(fn (): bool => static::canManageStudents()),
+                    PermanentDeleteActionHelper::guardPermanentDelete(
+                        DeleteAction::make()
+                            ->label('Hapus')
+                            ->visible(fn (): bool => static::canManageStudents()),
+                        'Akun Siswa',
+                    ),
+                ]),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -408,8 +414,11 @@ class StudentsTable
                         })
                         ->deselectRecordsAfterCompletion(),
 
-                    DeleteBulkAction::make()
-                        ->visible(fn (): bool => static::canManageStudents()),
+                    PermanentDeleteActionHelper::guardPermanentBulkDelete(
+                        DeleteBulkAction::make()
+                            ->visible(fn (): bool => static::canManageStudents()),
+                        'Akun Siswa',
+                    ),
                 ]),
             ]);
     }

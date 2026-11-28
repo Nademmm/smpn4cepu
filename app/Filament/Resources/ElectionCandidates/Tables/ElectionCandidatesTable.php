@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ElectionCandidates\Tables;
 
 use App\Models\ActivityLog;
 use App\Models\ElectionCandidate;
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -75,51 +76,59 @@ class ElectionCandidatesTable
                     ->options(fn (): array => ElectionCandidate::distinct()->pluck('period_year', 'period_year')->toArray()),
             ])
             ->recordActions([
-                Action::make('archive')
-                    ->label('Arsipkan')
-                    ->icon('heroicon-o-archive-box')
-                    ->color('gray')
-                    ->visible(fn (ElectionCandidate $record): bool => $record->status === 'aktif')
-                    ->requiresConfirmation()
-                    ->modalHeading('Arsipkan Paslon & Periode Ini?')
-                    ->modalDescription('Periode Pilketos yang selesai akan diarsipkan. Data perolehan suara tetap tersimpan dalam arsip operasional.')
-                    ->action(function (ElectionCandidate $record): void {
-                        $record->update(['status' => 'diarsipkan']);
-
-                        ActivityLog::record(
-                            action: 'archive_pilketos_candidate',
-                            description: "Panitia mengarsipkan Paslon No. {$record->candidate_number} ({$record->candidate_name}) Periode {$record->period_year}.",
-                            reason: 'Pengarsipan hasil Pilketos yang telah selesai',
-                            subject: $record,
-                            module: 'Kesiswaan'
-                        );
-
-                        Notification::make()
-                            ->title("Paslon No. {$record->candidate_number} berhasil diarsipkan")
-                            ->success()
-                            ->send();
-                    }),
-
-                Action::make('activate')
-                    ->label('Aktifkan')
-                    ->icon('heroicon-o-check-circle')
-                    ->color('success')
-                    ->visible(fn (ElectionCandidate $record): bool => $record->status === 'diarsipkan')
-                    ->action(function (ElectionCandidate $record): void {
-                        $record->update(['status' => 'aktif']);
-
-                        Notification::make()
-                            ->title("Paslon No. {$record->candidate_number} kembali aktif")
-                            ->success()
-                            ->send();
-                    }),
-
                 EditAction::make(),
-                DeleteAction::make(),
+                PermanentDeleteActionHelper::moreMenu([
+                    Action::make('activate')
+                        ->label('Aktifkan')
+                        ->icon('heroicon-o-check-circle')
+                        ->color('success')
+                        ->visible(fn (ElectionCandidate $record): bool => $record->status === 'diarsipkan')
+                        ->action(function (ElectionCandidate $record): void {
+                            $record->update(['status' => 'aktif']);
+
+                            Notification::make()
+                                ->title("Paslon No. {$record->candidate_number} kembali aktif")
+                                ->success()
+                                ->send();
+                        }),
+
+                    Action::make('archive')
+                        ->label('Arsipkan')
+                        ->icon('heroicon-o-archive-box')
+                        ->color('gray')
+                        ->visible(fn (ElectionCandidate $record): bool => $record->status === 'aktif')
+                        ->requiresConfirmation()
+                        ->modalHeading('Arsipkan Paslon & Periode Ini?')
+                        ->modalDescription('Periode Pilketos yang selesai akan diarsipkan. Data perolehan suara tetap tersimpan dalam arsip operasional.')
+                        ->action(function (ElectionCandidate $record): void {
+                            $record->update(['status' => 'diarsipkan']);
+
+                            ActivityLog::record(
+                                action: 'archive_pilketos_candidate',
+                                description: "Panitia mengarsipkan Paslon No. {$record->candidate_number} ({$record->candidate_name}) Periode {$record->period_year}.",
+                                reason: 'Pengarsipan hasil Pilketos yang telah selesai',
+                                subject: $record,
+                                module: 'Kesiswaan'
+                            );
+
+                            Notification::make()
+                                ->title("Paslon No. {$record->candidate_number} berhasil diarsipkan")
+                                ->success()
+                                ->send();
+                        }),
+
+                    PermanentDeleteActionHelper::guardPermanentDelete(
+                        DeleteAction::make(),
+                        'Kandidat Pilketos',
+                    ),
+                ]),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    PermanentDeleteActionHelper::guardPermanentBulkDelete(
+                        DeleteBulkAction::make(),
+                        'Kandidat Pilketos',
+                    ),
                 ]),
             ]);
     }

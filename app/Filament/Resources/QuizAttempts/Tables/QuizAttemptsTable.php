@@ -4,6 +4,7 @@ namespace App\Filament\Resources\QuizAttempts\Tables;
 
 use App\Filament\Resources\Students\Schemas\StudentForm;
 use App\Models\User;
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -133,15 +134,23 @@ class QuizAttemptsTable
             ->recordActions([
                 EditAction::make()
                     ->label('Detail & Koreksi'),
-                DeleteAction::make()
-                    ->label('Reset')
-                    ->visible(fn (): bool => static::isSuperAdmin()),
+                PermanentDeleteActionHelper::deleteMenu(
+                    DeleteAction::make()
+                        ->label('Reset')
+                        ->visible(fn (): bool => static::isSuperAdmin()),
+                    entityLabel: 'Nilai Kuis',
+                    requirePhrase: true,
+                    submitLabel: 'Ya, Reset Permanen',
+                ),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make()
-                        ->label('Hapus / Reset Nilai Terpilih')
-                        ->visible(fn (): bool => static::isSuperAdmin()),
+                    PermanentDeleteActionHelper::guardPermanentBulkDelete(
+                        DeleteBulkAction::make()
+                            ->label('Hapus / Reset Nilai Terpilih')
+                            ->visible(fn (): bool => static::isSuperAdmin()),
+                        'Nilai Kuis',
+                    ),
                 ]),
             ]);
     }

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users\Tables;
 
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -93,26 +94,33 @@ class UsersTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make()
-                    ->hidden(fn ($record): bool => (int) $record->id === (int) Auth::id())
-                    ->before(function ($record): void {
-                        \App\Models\ActivityLog::record(
-                            action: 'delete_user_account',
-                            description: "Super Admin menghapus akun pengguna {$record->name} ({$record->email}).",
-                            reason: 'Penghapusan akun melalui manajemen pengguna',
-                            subject: $record,
-                            module: 'Pengaturan'
-                        );
-                    }),
+                PermanentDeleteActionHelper::deleteMenu(
+                    DeleteAction::make()
+                        ->hidden(fn ($record): bool => (int) $record->id === (int) Auth::id())
+                        ->before(function ($record): void {
+                            \App\Models\ActivityLog::record(
+                                action: 'delete_user_account',
+                                description: "Super Admin menghapus akun pengguna {$record->name} ({$record->email}).",
+                                reason: 'Penghapusan akun melalui manajemen pengguna',
+                                subject: $record,
+                                module: 'Pengaturan'
+                            );
+                        }),
+                    entityLabel: 'Akun Pengguna',
+                    requirePhrase: true,
+                ),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make()
-                        ->action(function (\Illuminate\Database\Eloquent\Collection $records): void {
-                            $records->reject(fn ($record): bool => (int) $record->id === (int) Auth::id())
-                                ->each
-                                ->delete();
-                        }),
+                    PermanentDeleteActionHelper::guardPermanentBulkDelete(
+                        DeleteBulkAction::make()
+                            ->action(function (\Illuminate\Database\Eloquent\Collection $records): void {
+                                $records->reject(fn ($record): bool => (int) $record->id === (int) Auth::id())
+                                    ->each
+                                    ->delete();
+                            }),
+                        'Akun Pengguna',
+                    ),
                 ]),
             ]);
     }

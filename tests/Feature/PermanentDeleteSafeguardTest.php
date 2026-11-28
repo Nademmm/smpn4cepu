@@ -9,6 +9,8 @@ use App\Filament\Resources\Books\Pages\ListBooks;
 use App\Filament\Resources\LearningMaterials\Pages\ListLearningMaterials;
 use App\Filament\Resources\Posts\Pages\ListPosts;
 use App\Filament\Resources\QuestionBanks\Pages\ListQuestionBanks;
+use App\Filament\Resources\Subjects\Pages\ListSubjects;
+use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Models\Book;
 use App\Models\LearningMaterial;
 use App\Models\Post;
@@ -186,5 +188,52 @@ class PermanentDeleteSafeguardTest extends TestCase
         Livewire::test(ListQuestionBanks::class)
             ->filterTable('trashed', false)
             ->assertTableActionHidden('forceDelete', $bank);
+    }
+
+    public function test_crucial_non_soft_delete_tables_require_confirmation_phrase_inside_ellipsis_menu(): void
+    {
+        /** @var User $admin */
+        $admin = User::factory()->create();
+        $admin->assignRole('super_admin');
+
+        /** @var User $targetUser */
+        $targetUser = User::factory()->create(['name' => 'Target Hapus Uji']);
+        $subject = Subject::create(['code' => 'DEL-' . uniqid(), 'name' => 'Mapel Uji Hapus']);
+
+        $this->actingAs($admin);
+
+        // Hapus pengguna tanpa ketik "HAPUS PERMANEN" harus ditolak
+        Livewire::test(ListUsers::class)
+            ->callTableAction('delete', $targetUser, data: [
+                'confirmation_phrase' => 'salah',
+            ])
+            ->assertHasTableActionErrors(['confirmation_phrase']);
+
+        $this->assertDatabaseHas('users', ['id' => $targetUser->id]);
+
+        Livewire::test(ListUsers::class)
+            ->callTableAction('delete', $targetUser, data: [
+                'confirmation_phrase' => 'HAPUS PERMANEN',
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertDatabaseMissing('users', ['id' => $targetUser->id]);
+
+        // Hapus mata pelajaran juga wajib ketik "HAPUS PERMANEN"
+        Livewire::test(ListSubjects::class)
+            ->callTableAction('delete', $subject, data: [
+                'confirmation_phrase' => '',
+            ])
+            ->assertHasTableActionErrors(['confirmation_phrase']);
+
+        $this->assertDatabaseHas('subjects', ['id' => $subject->id]);
+
+        Livewire::test(ListSubjects::class)
+            ->callTableAction('delete', $subject, data: [
+                'confirmation_phrase' => 'HAPUS PERMANEN',
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertDatabaseMissing('subjects', ['id' => $subject->id]);
     }
 }

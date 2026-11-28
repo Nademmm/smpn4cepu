@@ -58,14 +58,16 @@ class LearningMaterialsTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make()
-                    ->modalHeading('Pindahkan Materi ke Tong Sampah?')
-                    ->modalDescription('Materi ini akan disembunyikan dari portal siswa dan dipindahkan ke Daftar Terhapus. Data materi dan berkas lampiran tetap tersimpan dan dapat dipulihkan kapan saja sebelum masa retensi permanen.'),
                 RestoreAction::make()
                     ->label('Pulihkan')
                     ->modalHeading('Pulihkan Materi Pelajaran?')
                     ->modalDescription('Materi ini akan dikembalikan ke status aktif dan dapat kembali diakses oleh siswa.'),
-                PermanentDeleteActionHelper::tableAction('Materi Pelajaran'),
+                PermanentDeleteActionHelper::softDeleteMenu(
+                    DeleteAction::make()
+                        ->modalHeading('Pindahkan Materi ke Tong Sampah?')
+                        ->modalDescription('Materi ini akan disembunyikan dari portal siswa dan dipindahkan ke Daftar Terhapus. Data materi dan berkas lampiran tetap tersimpan dan dapat dipulihkan kapan saja sebelum masa retensi permanen.'),
+                    'Materi Pelajaran',
+                ),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

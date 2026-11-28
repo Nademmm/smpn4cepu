@@ -59,14 +59,16 @@ class PostsTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make()
-                    ->modalHeading('Pindahkan Berita ke Daftar Terhapus?')
-                    ->modalDescription('Berita ini akan disembunyikan dari halaman publik dan masuk ke Daftar Terhapus. Gambar sampul dan naskah tetap aman serta dapat dipulihkan sebelum masa retensi permanen.'),
                 RestoreAction::make()
                     ->label('Pulihkan')
                     ->modalHeading('Pulihkan Berita & Artikel?')
                     ->modalDescription('Berita akan dikembalikan ke daftar aktif dan tampil sesuai status terbitnya.'),
-                PermanentDeleteActionHelper::tableAction('Berita / Artikel'),
+                PermanentDeleteActionHelper::softDeleteMenu(
+                    DeleteAction::make()
+                        ->modalHeading('Pindahkan Berita ke Daftar Terhapus?')
+                        ->modalDescription('Berita ini akan disembunyikan dari halaman publik dan masuk ke Daftar Terhapus. Gambar sampul dan naskah tetap aman serta dapat dipulihkan sebelum masa retensi permanen.'),
+                    'Berita / Artikel',
+                ),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

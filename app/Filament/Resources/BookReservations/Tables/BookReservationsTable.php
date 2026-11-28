@@ -4,6 +4,7 @@ namespace App\Filament\Resources\BookReservations\Tables;
 
 use App\Models\BookReservation;
 use App\Services\LibraryLoanService;
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -178,34 +179,39 @@ class BookReservationsTable
                         }
                     }),
 
-                // 5. Aksi Batalkan Tiket (Khusus status menunggu)
-                Action::make('cancelReservation')
-                    ->label('Batalkan')
-                    ->icon('heroicon-o-x-circle')
-                    ->color('gray')
-                    ->visible(fn (BookReservation $record) => $record->status === BookReservation::STATUS_PENDING)
-                    ->requiresConfirmation()
-                    ->modalHeading('Batalkan Tiket Reservasi')
-                    ->modalDescription('Apakah Anda yakin ingin membatalkan tiket ini? Eksemplar buku yang ditahan akan otomatis dilepaskan kembali ke katalog.')
-                    ->action(function (BookReservation $record, LibraryLoanService $loanService) {
-                        try {
-                            $loanService->cancel($record, 'Dibatalkan oleh staf perpustakaan');
-                            Notification::make()
-                                ->title('Tiket Berhasil Dibatalkan')
-                                ->body("Tiket {$record->reservation_code} telah dibatalkan. Stok buku fisik telah dikembalikan.")
-                                ->success()
-                                ->send();
-                        } catch (\DomainException $e) {
-                            Notification::make()
-                                ->title('Gagal Membatalkan')
-                                ->body($e->getMessage())
-                                ->danger()
-                                ->send();
-                        }
-                    }),
+                PermanentDeleteActionHelper::moreMenu([
+                    // 5. Aksi Batalkan Tiket (Khusus status menunggu)
+                    Action::make('cancelReservation')
+                        ->label('Batalkan Tiket')
+                        ->icon('heroicon-o-x-circle')
+                        ->color('gray')
+                        ->visible(fn (BookReservation $record) => $record->status === BookReservation::STATUS_PENDING)
+                        ->requiresConfirmation()
+                        ->modalHeading('Batalkan Tiket Reservasi')
+                        ->modalDescription('Apakah Anda yakin ingin membatalkan tiket ini? Eksemplar buku yang ditahan akan otomatis dilepaskan kembali ke katalog.')
+                        ->action(function (BookReservation $record, LibraryLoanService $loanService) {
+                            try {
+                                $loanService->cancel($record, 'Dibatalkan oleh staf perpustakaan');
+                                Notification::make()
+                                    ->title('Tiket Berhasil Dibatalkan')
+                                    ->body("Tiket {$record->reservation_code} telah dibatalkan. Stok buku fisik telah dikembalikan.")
+                                    ->success()
+                                    ->send();
+                            } catch (\DomainException $e) {
+                                Notification::make()
+                                    ->title('Gagal Membatalkan')
+                                    ->body($e->getMessage())
+                                    ->danger()
+                                    ->send();
+                            }
+                        }),
 
-                EditAction::make(),
-                DeleteAction::make(),
+                    EditAction::make(),
+                    PermanentDeleteActionHelper::guardPermanentDelete(
+                        DeleteAction::make(),
+                        'Tiket Peminjaman',
+                    ),
+                ]),
             ])
             ->filters([
                 \Filament\Tables\Filters\SelectFilter::make('borrower_class')
@@ -233,7 +239,10 @@ class BookReservationsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    PermanentDeleteActionHelper::guardPermanentBulkDelete(
+                        DeleteBulkAction::make(),
+                        'Tiket Peminjaman',
+                    ),
                 ]),
             ]);
     }

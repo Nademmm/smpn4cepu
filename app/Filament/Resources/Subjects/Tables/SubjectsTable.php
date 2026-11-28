@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Subjects\Tables;
 
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -59,11 +60,18 @@ class SubjectsTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                PermanentDeleteActionHelper::deleteMenu(
+                    DeleteAction::make(),
+                    entityLabel: 'Mata Pelajaran',
+                    requirePhrase: true,
+                ),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    PermanentDeleteActionHelper::guardPermanentBulkDelete(
+                        DeleteBulkAction::make(),
+                        'Mata Pelajaran',
+                    ),
                 ]),
             ]);
     }

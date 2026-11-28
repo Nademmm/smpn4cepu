@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\GalleryPhotos\Tables;
 
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -54,7 +55,7 @@ class GalleryPhotosTable
             ->defaultSort('display_order', 'asc')
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                PermanentDeleteActionHelper::deleteMenu(DeleteAction::make()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

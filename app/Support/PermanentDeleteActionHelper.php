@@ -3,7 +3,10 @@
 namespace App\Support;
 
 use App\Models\User;
+use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Forms\Components\TextInput;
@@ -11,7 +14,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Pengaman aksi "Hapus Permanen" agar tidak mudah terpicu secara tidak sengaja.
+ * Pengaman aksi hapus & aksi berisiko di seluruh tabel admin Filament:
+ * - Membungkus aksi destruktif / sekunder di dalam menu titik tiga vertikal (⋮).
+ * - Mewajibkan ketik frasa konfirmasi pada aksi hapus permanen data krusial.
  */
 class PermanentDeleteActionHelper
 {
@@ -26,17 +31,101 @@ class PermanentDeleteActionHelper
     }
 
     /**
+     * Bungkus satu atau beberapa aksi sekunder/berisiko ke dalam ikon titik tiga vertikal (⋮).
+     *
+     * @param  array<int, Action|ActionGroup>  $actions
+     */
+    public static function moreMenu(array $actions, string $tooltip = 'Opsi lainnya'): ActionGroup
+    {
+        return ActionGroup::make($actions)
+            ->icon('heroicon-m-ellipsis-vertical')
+            ->color('gray')
+            ->tooltip($tooltip)
+            ->iconButton();
+    }
+
+    /**
+     * Menu titik tiga (⋮) khusus tabel dengan SoftDelete:
+     * memuat Hapus (pindah ke Tong Sampah) dan Hapus Permanen (wajib ketik frasa, khusus data terhapus & Super Admin).
+     */
+    public static function softDeleteMenu(DeleteAction $deleteAction, string $entityLabel = 'Data'): ActionGroup
+    {
+        return self::moreMenu([
+            $deleteAction,
+            self::makeForceDeleteAction($entityLabel),
+        ]);
+    }
+
+    /**
+     * Menu titik tiga (⋮) untuk tabel non-SoftDelete (hanya berisi aksi Hapus).
+     */
+    public static function deleteMenu(
+        ?DeleteAction $deleteAction = null,
+        string $entityLabel = 'Data',
+        bool $requirePhrase = false,
+        ?string $modalHeading = null,
+        ?string $modalDescription = null,
+        string $submitLabel = 'Ya, Hapus Permanen',
+    ): ActionGroup {
+        $action = $deleteAction ?? DeleteAction::make();
+
+        if ($requirePhrase) {
+            $action = self::guardPermanentDelete(
+                action: $action,
+                entityLabel: $entityLabel,
+                modalHeading: $modalHeading,
+                modalDescription: $modalDescription,
+                submitLabel: $submitLabel,
+            );
+        }
+
+        return self::moreMenu([$action]);
+    }
+
+    /**
+     * Pasang pengaman ketik frasa konfirmasi pada DeleteAction data krusial (non-SoftDelete).
+     */
+    public static function guardPermanentDelete(
+        DeleteAction $action,
+        string $entityLabel = 'Data',
+        ?string $modalHeading = null,
+        ?string $modalDescription = null,
+        string $submitLabel = 'Ya, Hapus Permanen',
+    ): DeleteAction {
+        return $action
+            ->modalHeading($modalHeading ?? "Hapus Permanen {$entityLabel}?")
+            ->modalDescription($modalDescription ?? "Tindakan ini TIDAK DAPAT DIBATALKAN. {$entityLabel} ini akan dihapus selamanya dari sistem.")
+            ->modalWidth('md')
+            ->modalSubmitActionLabel($submitLabel)
+            ->schema(self::confirmationSchema());
+    }
+
+    /**
+     * Pasang pengaman ketik frasa konfirmasi pada DeleteBulkAction data krusial (non-SoftDelete).
+     */
+    public static function guardPermanentBulkDelete(
+        DeleteBulkAction $action,
+        string $entityLabel = 'Data',
+        ?string $modalHeading = null,
+        ?string $modalDescription = null,
+        string $submitLabel = 'Ya, Hapus Permanen Semua',
+    ): DeleteBulkAction {
+        return $action
+            ->modalHeading($modalHeading ?? "Hapus Permanen Banyak {$entityLabel}?")
+            ->modalDescription($modalDescription ?? "Tindakan ini TIDAK DAPAT DIBATALKAN. Seluruh {$entityLabel} terpilih akan dihapus selamanya dari sistem.")
+            ->modalWidth('md')
+            ->modalSubmitActionLabel($submitLabel)
+            ->schema(self::confirmationSchema());
+    }
+
+    /**
      * Bungkus aksi Hapus Permanen pada baris tabel di dalam menu titik tiga vertikal (⋮).
      */
     public static function tableAction(string $entityLabel = 'Data'): ActionGroup
     {
-        return ActionGroup::make([
+        return self::moreMenu([
             self::makeForceDeleteAction($entityLabel),
-        ])
-            ->icon('heroicon-m-ellipsis-vertical')
-            ->color('gray')
-            ->tooltip('Opsi lainnya (Hapus Permanen)')
-            ->iconButton();
+        ], 'Opsi lainnya (Hapus Permanen)');
     }
 
     /**

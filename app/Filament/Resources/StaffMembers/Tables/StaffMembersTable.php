@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\StaffMembers\Tables;
 
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -51,11 +52,18 @@ class StaffMembersTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                PermanentDeleteActionHelper::deleteMenu(
+                    DeleteAction::make(),
+                    entityLabel: 'Data Guru & Staf',
+                    requirePhrase: true,
+                ),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    PermanentDeleteActionHelper::guardPermanentBulkDelete(
+                        DeleteBulkAction::make(),
+                        'Data Guru & Staf',
+                    ),
                 ]),
             ]);
     }

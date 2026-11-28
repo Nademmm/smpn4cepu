@@ -117,14 +117,16 @@ class QuestionBanksTable
                         ]);
                     }),
                 EditAction::make(),
-                DeleteAction::make()
-                    ->modalHeading('Pindahkan Paket Soal ke Tong Sampah?')
-                    ->modalDescription('Paket soal dan butir pertanyaan ini akan dinonaktifkan dari portal siswa dan dipindahkan ke Daftar Terhapus. Riwayat nilai kuis siswa tetap aman dan data dapat dipulihkan kapan saja sebelum masa retensi permanen.'),
                 RestoreAction::make()
                     ->label('Pulihkan')
                     ->modalHeading('Pulihkan Paket Soal?')
                     ->modalDescription('Paket soal dan seluruh butir pertanyaan terkait akan dikembalikan ke status aktif dan dapat diakses kembali oleh siswa.'),
-                PermanentDeleteActionHelper::tableAction('Bank Soal'),
+                PermanentDeleteActionHelper::softDeleteMenu(
+                    DeleteAction::make()
+                        ->modalHeading('Pindahkan Paket Soal ke Tong Sampah?')
+                        ->modalDescription('Paket soal dan butir pertanyaan ini akan dinonaktifkan dari portal siswa dan dipindahkan ke Daftar Terhapus. Riwayat nilai kuis siswa tetap aman dan data dapat dipulihkan kapan saja sebelum masa retensi permanen.'),
+                    'Bank Soal',
+                ),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

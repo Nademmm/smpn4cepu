@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Students\RelationManagers;
 
 use App\Models\User;
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -84,14 +85,22 @@ class QuizAttemptsRelationManager extends RelationManager
             ])
             ->defaultSort('created_at', 'desc')
             ->recordActions([
-                DeleteAction::make()
-                    ->label('Reset / Hapus Nilai')
-                    ->visible(fn (): bool => static::isSuperAdmin()),
+                PermanentDeleteActionHelper::deleteMenu(
+                    DeleteAction::make()
+                        ->label('Reset / Hapus Nilai')
+                        ->visible(fn (): bool => static::isSuperAdmin()),
+                    entityLabel: 'Nilai Kuis Siswa',
+                    requirePhrase: true,
+                    submitLabel: 'Ya, Reset Permanen',
+                ),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make()
-                        ->visible(fn (): bool => static::isSuperAdmin()),
+                    PermanentDeleteActionHelper::guardPermanentBulkDelete(
+                        DeleteBulkAction::make()
+                            ->visible(fn (): bool => static::isSuperAdmin()),
+                        'Nilai Kuis Siswa',
+                    ),
                 ]),
             ]);
     }

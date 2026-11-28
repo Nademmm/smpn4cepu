@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\QuestionBanks\RelationManagers;
 
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -54,12 +55,20 @@ class AttemptsRelationManager extends RelationManager
             ])
             ->defaultSort('created_at', 'desc')
             ->recordActions([
-                DeleteAction::make()
-                    ->label('Reset / Hapus Nilai'),
+                PermanentDeleteActionHelper::deleteMenu(
+                    DeleteAction::make()
+                        ->label('Reset / Hapus Nilai'),
+                    entityLabel: 'Nilai Ujian Siswa',
+                    requirePhrase: true,
+                    submitLabel: 'Ya, Reset Permanen',
+                ),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    PermanentDeleteActionHelper::guardPermanentBulkDelete(
+                        DeleteBulkAction::make(),
+                        'Nilai Ujian Siswa',
+                    ),
                 ]),
             ]);
     }

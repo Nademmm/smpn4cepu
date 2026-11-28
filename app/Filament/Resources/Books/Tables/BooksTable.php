@@ -113,14 +113,16 @@ class BooksTable
                     ->color('info')
                     ->url(fn ($record) => route('library', ['buku' => $record->slug]), shouldOpenInNewTab: true),
                 EditAction::make(),
-                DeleteAction::make()
-                    ->modalHeading('Pindahkan Buku ke Tong Sampah?')
-                    ->modalDescription('Katalog buku ini akan disembunyikan dari portal perpustakaan dan dipindahkan ke Daftar Terhapus. Riwayat sirkulasi dan peminjaman tetap tersimpan aman dan data dapat dipulihkan kapan saja sebelum masa retensi permanen.'),
                 RestoreAction::make()
                     ->label('Pulihkan')
                     ->modalHeading('Pulihkan Katalog Buku?')
                     ->modalDescription('Katalog buku fisik akan dikembalikan ke status aktif dan dapat kembali dipinjam oleh siswa.'),
-                PermanentDeleteActionHelper::tableAction('Data Buku'),
+                PermanentDeleteActionHelper::softDeleteMenu(
+                    DeleteAction::make()
+                        ->modalHeading('Pindahkan Buku ke Tong Sampah?')
+                        ->modalDescription('Katalog buku ini akan disembunyikan dari portal perpustakaan dan dipindahkan ke Daftar Terhapus. Riwayat sirkulasi dan peminjaman tetap tersimpan aman dan data dapat dipulihkan kapan saja sebelum masa retensi permanen.'),
+                    'Data Buku',
+                ),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

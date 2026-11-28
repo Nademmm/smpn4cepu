@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\StudentStatistics\Tables;
 
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -62,7 +63,7 @@ class StudentStatisticsTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                PermanentDeleteActionHelper::deleteMenu(DeleteAction::make()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

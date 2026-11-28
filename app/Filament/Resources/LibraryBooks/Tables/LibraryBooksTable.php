@@ -61,14 +61,16 @@ class LibraryBooksTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make()
-                    ->modalHeading('Pindahkan Buku ke Daftar Terhapus?')
-                    ->modalDescription('Buku ini akan disembunyikan dari katalog publik dan masuk ke Daftar Terhapus. Data buku tetap tersimpan dan dapat dipulihkan sebelum penghapusan permanen.'),
                 RestoreAction::make()
                     ->label('Pulihkan')
                     ->modalHeading('Pulihkan Data Buku?')
                     ->modalDescription('Buku akan dikembalikan ke daftar aktif perpustakaan.'),
-                PermanentDeleteActionHelper::tableAction('Koleksi Buku'),
+                PermanentDeleteActionHelper::softDeleteMenu(
+                    DeleteAction::make()
+                        ->modalHeading('Pindahkan Buku ke Daftar Terhapus?')
+                        ->modalDescription('Buku ini akan disembunyikan dari katalog publik dan masuk ke Daftar Terhapus. Data buku tetap tersimpan dan dapat dipulihkan sebelum penghapusan permanen.'),
+                    'Koleksi Buku',
+                ),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

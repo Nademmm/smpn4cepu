@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SchoolFacilities\Tables;
 
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -39,7 +40,7 @@ class SchoolFacilitiesTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                PermanentDeleteActionHelper::deleteMenu(DeleteAction::make()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
