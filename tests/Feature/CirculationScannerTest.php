@@ -33,7 +33,9 @@ class CirculationScannerTest extends TestCase
             'actionMode' => 'hand_over',
         ])->render();
         $this->assertStringContainsString("circulationScanner('hand_over')", $pinjamModalHtml);
-        $this->assertStringContainsString('Mode Peminjaman', $pinjamModalHtml);
+        $this->assertStringContainsString('Proses Peminjaman', $pinjamModalHtml);
+        $this->assertStringNotContainsString('circulation-mode-banner', $pinjamModalHtml);
+        $this->assertStringNotContainsString('Mode Peminjaman', $pinjamModalHtml);
         $this->assertStringContainsString('capture="environment"', $pinjamModalHtml);
         $this->assertStringContainsString('clearPreview()', $pinjamModalHtml);
         $this->assertStringNotContainsString('Video Live Scanner', $pinjamModalHtml);
@@ -44,7 +46,8 @@ class CirculationScannerTest extends TestCase
             'actionMode' => 'return',
         ])->render();
         $this->assertStringContainsString("circulationScanner('return')", $kembaliModalHtml);
-        $this->assertStringContainsString('Mode Pengembalian', $kembaliModalHtml);
+        $this->assertStringNotContainsString('circulation-mode-banner', $kembaliModalHtml);
+        $this->assertStringNotContainsString('Mode Pengembalian', $kembaliModalHtml);
         $this->assertStringContainsString('Proses Pengembalian', $kembaliModalHtml);
         $this->assertStringNotContainsString('circulation-action-mode', $kembaliModalHtml);
     }

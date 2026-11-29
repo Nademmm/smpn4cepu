@@ -28,18 +28,6 @@
         x-on:change="scanPhotoFile($event.target.files[0], $event.target)"
     />
 
-    {{-- PENANDA MODE AKTIF (TERPISAH DARI TOMBOL HALAMAN RESERVASI) --}}
-    <div class="circulation-mode-banner {{ $isReturnMode ? 'is-return' : '' }}">
-        <span class="circulation-mode-badge">
-            {{ $isReturnMode ? 'Mode Pengembalian' : 'Mode Peminjaman' }}
-        </span>
-        <p class="circulation-mode-desc">
-            {{ $isReturnMode
-                ? 'Tiket berstatus Sedang Dipinjam akan otomatis dicatat kembali ke perpustakaan dan stok fisik bertambah.'
-                : 'Tiket berstatus Menunggu Pengambilan akan otomatis diserahkan ke siswa dan mulai masa pinjam.' }}
-        </p>
-    </div>
-
     {{-- NAVIGASI TAB METODE PEMINDAIAN (FOTO / MANUAL) --}}
     <div class="circulation-tabs">
         <button
