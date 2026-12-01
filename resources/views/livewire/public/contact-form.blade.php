@@ -87,10 +87,9 @@
             </div>
 
             <div class="flex items-center justify-between pt-1">
-                <span class="text-[11px] text-ink-mute font-medium flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                <p class="text-[11px] text-ink-mute font-medium flex items-center gap-1">
                     Semua kolom bertanda bintang wajib diisi
-                </span>
+                </p>
                 <button
                     type="submit"
                     wire:loading.attr="disabled"

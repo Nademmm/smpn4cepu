@@ -666,6 +666,7 @@
         outline: none !important;
         flex: 0 0 44px !important;
         -moz-appearance: textfield !important;
+        appearance: textfield !important;
     }
 
     /* Sembunyikan spinner arrow pada input angka waktu */
@@ -724,7 +725,7 @@
 
     .fi-input-wrp-actions button,
     .fi-ac-icon-btn-action,
-    .fi-icon-btn {
+    .fi-icon-btn:not(.fi-ac-btn-group) {
         background: transparent !important;
         border: none !important;
         outline: none !important;
@@ -736,6 +737,19 @@
         padding: 0.3rem !important;
         border-radius: 0.5rem !important;
         transition: color 0.15s, background-color 0.15s !important;
+    }
+
+    /* Pastikan tombol grup aksi responsif (⋮ di HP, Tindakan di desktop) tidak tampil ganda */
+    @media (min-width: 640px) {
+        .fi-dropdown-trigger > .fi-ac-btn-group.fi-icon-btn {
+            display: none !important;
+        }
+    }
+
+    @media (max-width: 639px) {
+        .fi-dropdown-trigger > .fi-ac-btn-group.fi-labeled-from-sm {
+            display: none !important;
+        }
     }
 
     html:not(.dark) .fi-input-wrp-actions button,
