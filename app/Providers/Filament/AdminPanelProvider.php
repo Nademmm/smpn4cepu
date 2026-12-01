@@ -3,7 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\GlobalSearch\SmartGlobalSearchProvider;
-use Filament\Http\Middleware\Authenticate;
+use App\Http\Middleware\FilamentAuthenticate;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -31,7 +31,6 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()
             ->profile()
             ->homeUrl('/')
             ->brandName('SMP Negeri 4 Cepu')
@@ -85,10 +84,6 @@ class AdminPanelProvider extends PanelProvider
                 fn () => view('filament.custom-styles'),
             )
             ->renderHook(
-                \Filament\View\PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE,
-                fn () => view('filament.login-header'),
-            )
-            ->renderHook(
                 \Filament\View\PanelsRenderHook::GLOBAL_SEARCH_AFTER,
                 fn () => view('filament.topbar-home-button'),
             )
@@ -97,7 +92,7 @@ class AdminPanelProvider extends PanelProvider
                 fn () => view('filament.circulation-scanner-scripts'),
             )
             ->authMiddleware([
-                Authenticate::class,
+                FilamentAuthenticate::class,
             ]);
     }
 }

@@ -17,11 +17,17 @@ class AdminPanelTest extends TestCase
         $response->assertStatus(200);
     }
 
-    public function test_guest_is_redirected_to_filament_login(): void
+    public function test_guest_is_redirected_to_unified_login_and_legacy_admin_login_redirects(): void
     {
-        $response = $this->get('/admin');
+        $this->get('/admin')->assertRedirect(route('login'));
+        $this->get('/admin/login')->assertRedirect('/login');
 
-        $response->assertRedirect('/admin/login');
+        $admin = User::where('email', 'admin@smpn4cepu.sch.id')->first();
+        $this->assertNotNull($admin);
+
+        $this->actingAs($admin)
+            ->post('/admin/logout')
+            ->assertRedirect(route('login'));
     }
 
     public function test_super_admin_can_access_all_filament_resources(): void

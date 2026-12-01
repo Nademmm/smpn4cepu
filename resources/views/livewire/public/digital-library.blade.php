@@ -103,7 +103,7 @@
                     </button>
                 @else
                     <a
-                        href="{{ route('filament.admin.auth.login') }}"
+                        href="{{ route('login') }}"
                         class="btn-ghost bg-white border border-slate-300 hover:border-brand text-xs flex items-center justify-center gap-2 font-extrabold px-4 py-2.5 rounded-xl shadow-2xs cursor-pointer hover:shadow-xs transition-all whitespace-nowrap min-h-[42px]"
                     >
                         <x-app-icon name="user" class="w-4 h-4 text-navy shrink-0" />
