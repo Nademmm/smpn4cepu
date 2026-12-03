@@ -59,6 +59,9 @@ class SchoolDocumentsTable
             ])
             ->defaultSort('display_order', 'asc')
             ->reorderable('display_order')
+            ->afterReordering(function (): void {
+                \Illuminate\Support\Facades\Cache::forget('public_downloads_v1');
+            })
             ->recordActions([
                 EditAction::make(),
                 PermanentDeleteActionHelper::deleteMenu(DeleteAction::make()),

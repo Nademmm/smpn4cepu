@@ -501,6 +501,10 @@ class User extends Authenticatable implements FilamentUser
             return true;
         }
 
+        if (in_array($this->status, ['alumni', 'mutasi_keluar'], true)) {
+            return false;
+        }
+
         $studentGrade = $this->studentGradeLevel();
         if ($studentGrade !== null && $studentGrade !== $gradeLevel) {
             return false;

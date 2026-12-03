@@ -24,10 +24,21 @@
                     <x-app-icon name="home" class="w-4 h-4" />
                     <span>Kembali ke Beranda</span>
                 </a>
-                <a href="{{ route('login') }}" class="btn-ghost !min-h-[44px] px-4 text-sm flex items-center gap-2">
-                    <x-app-icon name="shield" class="w-4 h-4" />
-                    <span>Portal Masuk Terpadu</span>
-                </a>
+                @auth
+                    <form action="{{ route('logout') }}" method="POST" class="inline">
+                        @csrf
+                        <input type="hidden" name="redirect_to" value="login">
+                        <button type="submit" class="btn-ghost !min-h-[44px] px-4 text-sm flex items-center gap-2 cursor-pointer">
+                            <x-app-icon name="logout" class="w-4 h-4" />
+                            <span>Keluar &amp; Ganti Akun</span>
+                        </button>
+                    </form>
+                @else
+                    <a href="{{ route('login') }}" class="btn-ghost !min-h-[44px] px-4 text-sm flex items-center gap-2">
+                        <x-app-icon name="shield" class="w-4 h-4" />
+                        <span>Portal Masuk Terpadu</span>
+                    </a>
+                @endauth
             </div>
         </div>
     </div>

@@ -312,12 +312,14 @@ class StudentsTable
 
                             User::$skipStatisticSync = true;
                             try {
-                                foreach ($records as $student) {
-                                    if ($student->student_class) {
-                                        $affectedClasses[] = $student->student_class;
+                                \App\Observers\AuditActivityObserver::withoutAudit(function () use ($records, $targetClass, &$affectedClasses): void {
+                                    foreach ($records as $student) {
+                                        if ($student->student_class) {
+                                            $affectedClasses[] = $student->student_class;
+                                        }
+                                        $student->update(['student_class' => $targetClass]);
                                     }
-                                    $student->update(['student_class' => $targetClass]);
-                                }
+                                });
                             } finally {
                                 User::$skipStatisticSync = false;
                             }
@@ -408,6 +410,21 @@ class StudentsTable
                         ->action(function (Collection $records): void {
                             $hashed = Hash::make('password123', ['rounds' => 10]);
                             User::whereIn('id', $records->pluck('id'))->update(['password' => $hashed]);
+
+                            /** @var User|null $actor */
+                            $actor = Auth::user();
+                            $actorName = $actor?->name ?? 'Operator';
+
+                            ActivityLog::record(
+                                action: 'bulk_reset_password',
+                                description: "{$actorName} mereset kata sandi {$records->count()} akun siswa secara massal ke sandi bawaan.",
+                                reason: 'Reset kata sandi massal peserta didik',
+                                properties: [
+                                    'student_count' => $records->count(),
+                                    'student_ids' => $records->pluck('id')->take(25)->all(),
+                                ],
+                                module: 'Kesiswaan',
+                            );
 
                             Notification::make()
                                 ->title($records->count() . ' akun siswa berhasil direset sandinya ke: password123')

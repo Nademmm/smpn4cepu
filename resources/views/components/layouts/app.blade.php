@@ -196,9 +196,17 @@
                 "where": {
                     "and": [
                         { "href_matches": "/*" },
+                        { "not": { "href_matches": "/admin" } },
                         { "not": { "href_matches": "/admin/*" } },
-                        { "not": { "href_matches": "/livewire/*" } },
+                        { "not": { "href_matches": "/livewire*" } },
+                        { "not": { "href_matches": "/login" } },
                         { "not": { "href_matches": "/logout" } },
+                        { "not": { "href_matches": "/profil/*" } },
+                        { "not": { "href_matches": "/belajar/materi*" } },
+                        { "not": { "href_matches": "/belajar/latihan-soal*" } },
+                        { "not": { "href_matches": "/belajar/riwayat-belajar*" } },
+                        { "not": { "href_matches": "/belajar/perpustakaan/riwayat*" } },
+                        { "not": { "href_matches": "/belajar/perpustakaan/tiket/*/unduh-barcode" } },
                         { "not": { "href_matches": "/unduhan/*/download" } }
                     ]
                 },
@@ -1079,8 +1087,11 @@
         </div>
     @endauth
 
-    {{-- Toast Notifikasi Sukses Pembaruan Sandi --}}
-    @if (session('password_status'))
+    {{-- Toast Notifikasi Sukses Pembaruan Sandi / Status Sesi --}}
+    @php
+        $globalFlashStatus = session('password_status') ?? (! request()->routeIs('login') ? session('status') : null);
+    @endphp
+    @if ($globalFlashStatus)
         <div
             x-data="{ show: true }"
             x-init="setTimeout(() => show = false, 5000)"
@@ -1089,7 +1100,7 @@
             class="fixed bottom-5 right-5 z-[99999] p-4 bg-emerald-600 text-white rounded-2xl shadow-xl flex items-center gap-3 text-xs font-bold"
         >
             <x-app-icon name="check-circle" class="w-5 h-5 text-white shrink-0" />
-            <span>{{ session('password_status') }}</span>
+            <span>{{ $globalFlashStatus }}</span>
             <button type="button" @click="show = false" class="text-white/80 hover:text-white font-bold ml-2">✕</button>
         </div>
     @endif

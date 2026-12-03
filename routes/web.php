@@ -170,24 +170,39 @@ Route::get('/belajar/perpustakaan', function () {
 })->name('library');
 
 $reservationHandler = function (Request $request, \App\Services\LibraryLoanService $loanService) {
+    /** @var \App\Models\User|null $authUser */
+    $authUser = $request->user();
+    if (! $authUser) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Silakan masuk menggunakan akun sekolah terlebih dahulu untuk melakukan reservasi buku fisik.',
+        ], 401);
+    }
+
+    $isStaff = $authUser->hasAnyRole(['super_admin', 'operator_sekolah', 'guru', 'wali_kelas', 'staf_perpus']);
+
     $validated = $request->validate([
         'book_id' => 'required|integer',
-        'borrower_name' => 'required|string|min:3|max:100',
-        'borrower_class' => 'required|string|min:2|max:50',
+        'borrower_name' => $isStaff ? 'required|string|min:3|max:100' : 'nullable|string|max:100',
+        'borrower_class' => $isStaff ? 'required|string|min:2|max:50' : 'nullable|string|max:50',
         'borrower_nisn' => 'nullable|string|max:20',
         'pickup_date' => 'required|date|after_or_equal:today',
         'notes' => 'nullable|string|max:500',
     ]);
 
+    $borrowerName = $isStaff ? $validated['borrower_name'] : $authUser->name;
+    $borrowerClass = $isStaff ? $validated['borrower_class'] : ($authUser->student_class ?: 'Siswa SMPN 4 Cepu');
+    $borrowerNisn = $isStaff ? ($validated['borrower_nisn'] ?? null) : ($authUser->nisn ?? null);
+
     try {
         $reservation = $loanService->reserve(
             bookId: (int) $validated['book_id'],
-            name: $validated['borrower_name'],
-            class: $validated['borrower_class'],
-            nisn: $validated['borrower_nisn'] ?? null,
+            name: $borrowerName,
+            class: $borrowerClass,
+            nisn: $borrowerNisn,
             pickupDate: $validated['pickup_date'],
             notes: $validated['notes'] ?? null,
-            userId: Auth::id(),
+            userId: $authUser->id,
         );
 
         return response()->json([
@@ -204,6 +219,8 @@ $reservationHandler = function (Request $request, \App\Services\LibraryLoanServi
             'message' => $e->getMessage(),
         ], 422);
     } catch (\Throwable $e) {
+        report($e);
+
         return response()->json([
             'success' => false,
             'message' => 'Gagal memproses tiket reservasi. Silakan periksa kembali data Anda.',
@@ -211,8 +228,8 @@ $reservationHandler = function (Request $request, \App\Services\LibraryLoanServi
     }
 };
 
-Route::post('/belajar/perpustakaan/reservasi', $reservationHandler)->middleware('throttle:120,1')->name('library.reserve');
-Route::post('/perpustakaan/reservasi', $reservationHandler)->middleware('throttle:120,1');
+Route::post('/belajar/perpustakaan/reservasi', $reservationHandler)->middleware(['auth', 'throttle:120,1'])->name('library.reserve');
+Route::post('/perpustakaan/reservasi', $reservationHandler)->middleware(['auth', 'throttle:120,1']);
 
 // Halaman Bukti Tiket Sirkulasi Ber-Barcode (Siap Cetak)
 Route::get('/belajar/perpustakaan/tiket/{code}', function (string $code, \App\Services\LibraryLoanService $loanService) {
@@ -327,7 +344,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/belajar/perpustakaan/tiket/{code}/batal', function (string $code, \App\Services\LibraryLoanService $loanService) {
         /** @var \App\Models\User|null $user */
         $user = Auth::user();
-        $ticket = $loanService->findByCode($code);
+        $ticket = $loanService->findByCode($code, \App\Models\BookReservation::STATUS_PENDING);
 
         if (! $ticket) {
             return back()->with('library_error', 'Tiket peminjaman tidak ditemukan.');
@@ -350,7 +367,9 @@ Route::middleware('auth')->group(function () {
     })->middleware('throttle:30,1')->name('library.ticket.cancel');
 
     // 11c. Pembaruan Kata Sandi Mandiri oleh Pengguna (Siswa / Guru)
-    Route::match(['post', 'put'], '/profil/ganti-password', [\App\Http\Controllers\Auth\PasswordController::class, 'update'])->name('password.update');
+    Route::match(['post', 'put'], '/profil/ganti-password', [\App\Http\Controllers\Auth\PasswordController::class, 'update'])
+        ->middleware('throttle:10,1')
+        ->name('password.update');
 
     // 11d. Endpoint Pemrosesan Scan QR Code Sirkulasi Buku (Khusus Super Admin & Staf Perpus)
     Route::post('/admin/circulation/process-scan', function (Request $request, \App\Services\LibraryLoanService $loanService) {
@@ -376,7 +395,13 @@ Route::middleware('auth')->group(function () {
             ], 422);
         }
 
-        $ticket = $loanService->findByCode($code);
+        $preferredStatus = match ($action) {
+            'hand_over' => \App\Models\BookReservation::STATUS_PENDING,
+            'return' => \App\Models\BookReservation::STATUS_BORROWED,
+            default => null,
+        };
+
+        $ticket = $loanService->findByCode($code, $preferredStatus);
         if (! $ticket) {
             $copy = $loanService->findCopyByBarcode($code);
             if ($copy) {
@@ -483,9 +508,11 @@ Route::middleware('auth')->group(function () {
                 'ticket' => $buildTicketPayload($ticket),
             ], 422);
         } catch (\Throwable $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Terjadi kesalahan sistem: ' . $e->getMessage(),
+                'message' => 'Terjadi kendala internal saat memproses sirkulasi. Silakan muat ulang halaman dan coba kembali.',
             ], 500);
         }
     })->name('admin.circulation.process-scan');

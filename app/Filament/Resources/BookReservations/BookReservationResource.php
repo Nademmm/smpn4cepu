@@ -37,7 +37,7 @@ class BookReservationResource extends Resource
 
     public static function canCreate(): bool
     {
-        return static::canManageLibrary();
+        return false;
     }
 
     public static function canEdit(Model $record): bool

@@ -160,14 +160,19 @@ class BookCopy extends Model
     /**
      * Sinkronkan ulang stok tersedia buku induk berdasarkan jumlah eksemplar tersedia dikurangi tiket menunggu.
      */
-    public function syncParentStock(): void
+    public function syncParentStock(bool $allowZeroWhenNoCopies = false, ?int $previousBookId = null): void
     {
         $book = $this->book()->first();
-        if (! $book) {
-            return;
+        if ($book) {
+            $book->recalculateStockFromCopies($allowZeroWhenNoCopies);
         }
 
-        $book->recalculateStockFromCopies();
+        if ($previousBookId && $previousBookId !== (int) $this->book_id) {
+            $previousBook = Book::find($previousBookId);
+            if ($previousBook) {
+                $previousBook->recalculateStockFromCopies(true);
+            }
+        }
     }
 
     protected static function booted(): void
@@ -178,8 +183,9 @@ class BookCopy extends Model
             }
 
             if ($copy->wasRecentlyCreated || $copy->wasChanged(['status', 'book_id'])) {
-                AuditActivityObserver::withoutAudit(function () use ($copy) {
-                    $copy->syncParentStock();
+                $previousBookId = $copy->wasChanged('book_id') ? (int) $copy->getOriginal('book_id') : null;
+                AuditActivityObserver::withoutAudit(function () use ($copy, $previousBookId) {
+                    $copy->syncParentStock(false, $previousBookId);
                 });
             }
         });
@@ -190,7 +196,7 @@ class BookCopy extends Model
             }
 
             AuditActivityObserver::withoutAudit(function () use ($copy) {
-                $copy->syncParentStock();
+                $copy->syncParentStock(true);
             });
         });
     }

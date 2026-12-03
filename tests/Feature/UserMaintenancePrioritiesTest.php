@@ -53,7 +53,11 @@ class UserMaintenancePrioritiesTest extends TestCase
             $student->assignRole('siswa');
         }
 
-        Livewire::test(DigitalLibrary::class)
+        /** @var User $staff */
+        $staff = User::factory()->create();
+        $staff->assignRole('staf_perpus');
+
+        Livewire::actingAs($staff)->test(DigitalLibrary::class)
             ->set('selectedClassFilter', '7A')
             ->assertSet('borrowerClass', '7A')
             ->call('selectStudent', $student->id)

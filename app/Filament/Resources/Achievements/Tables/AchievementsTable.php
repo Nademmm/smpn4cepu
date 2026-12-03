@@ -55,6 +55,10 @@ class AchievementsTable
             ->defaultSort('event_date', 'desc')
             ->defaultSort('display_order', 'asc')
             ->reorderable('display_order')
+            ->afterReordering(function (): void {
+                \Illuminate\Support\Facades\Cache::forget('public_home_data_v1');
+                \Illuminate\Support\Facades\Cache::forget('public_achievements_v1');
+            })
             ->filters([
                 SelectFilter::make('level')
                     ->label('Tingkat')

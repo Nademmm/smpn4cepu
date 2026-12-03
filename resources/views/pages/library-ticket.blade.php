@@ -8,14 +8,16 @@
             </a>
 
             <div class="flex items-center gap-2">
-                <button
-                    type="button"
-                    onclick="downloadQrPng('ticket-page-qr-box', 'qr-{{ $ticket->reservation_code }}.png')"
-                    class="btn-primary text-xs flex items-center gap-1.5 font-extrabold px-3.5 py-2 rounded-lg cursor-pointer shadow-2xs min-h-[44px]"
-                >
-                    <x-app-icon name="arrow-down-tray" class="w-4 h-4 text-white" />
-                    <span>Unduh Gambar QR (PNG)</span>
-                </button>
+                @if($ticket->has_active_qr)
+                    <button
+                        type="button"
+                        onclick="downloadQrPng('ticket-page-qr-box', 'qr-{{ $ticket->reservation_code }}.png')"
+                        class="btn-primary text-xs flex items-center gap-1.5 font-extrabold px-3.5 py-2 rounded-lg cursor-pointer shadow-2xs min-h-[44px]"
+                    >
+                        <x-app-icon name="arrow-down-tray" class="w-4 h-4 text-white" />
+                        <span>Unduh Gambar QR (PNG)</span>
+                    </button>
+                @endif
 
                 <button
                     type="button"

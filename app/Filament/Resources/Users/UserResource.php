@@ -48,7 +48,7 @@ class UserResource extends Resource
 
     public static function canDelete(Model $record): bool
     {
-        return static::isSuperAdmin();
+        return static::isSuperAdmin() && (int) $record->getKey() !== (int) Auth::id();
     }
 
     public static function getGloballySearchableAttributes(): array

@@ -18,6 +18,14 @@
                     </p>
                 </div>
 
+                {{-- Alert Status Sesi / Logout --}}
+                @if (session('status') && ! $errors->any())
+                    <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-start gap-2">
+                        <x-app-icon name="check-circle" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <span class="leading-relaxed">{{ session('status') }}</span>
+                    </div>
+                @endif
+
                 {{-- Alert Error --}}
                 @if ($errors->any())
                     <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold space-y-1">

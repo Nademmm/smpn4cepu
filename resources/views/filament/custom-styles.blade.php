@@ -97,7 +97,7 @@
 
     .fi-simple-main-ctn {
         width: 100% !important;
-        max-width: 440px !important;
+        max-width: 640px !important;
         margin: 0 auto !important;
     }
 
@@ -119,11 +119,6 @@
         box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5) !important;
     }
 
-    /* Sembunyikan default header sederhana Filament agar tidak dobel/tumpang-tindih */
-    .fi-simple-header {
-        display: none !important;
-    }
-
     /* 3. Form Grid Spacing & Field Labels */
     .fi-sc-has-gap {
         gap: 1.15rem !important;
@@ -133,15 +128,19 @@
         margin-bottom: 0.25rem !important;
     }
 
-    .fi-fo-field-label,
+    .fi-fo-field-label:not(.fi-hidden),
     .fi-fo-field-label-content,
-    .fi-fo-field-wrp-label label {
+    .fi-fo-field-wrp-label label:not(.fi-hidden) {
         font-size: 0.75rem !important;
         font-weight: 800 !important;
         text-transform: uppercase !important;
         letter-spacing: 0.04em !important;
         margin-bottom: 0.35rem !important;
-        display: block !important;
+    }
+
+    .fi-fo-field-label.fi-hidden,
+    .fi-fo-field-wrp-label label.fi-hidden {
+        display: none !important;
     }
 
     html:not(.dark) .fi-fo-field-label,
@@ -204,6 +203,18 @@
         border-color: #f59e0b !important;
         background-color: #0f172a !important;
         box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2) !important;
+    }
+
+    /* Pertahankan penanda merah jelas saat validasi input gagal (.fi-invalid) */
+    html:not(.dark) .fi-input-wrp.fi-invalid,
+    html.dark .fi-input-wrp.fi-invalid {
+        border-color: #ef4444 !important;
+    }
+
+    html:not(.dark) .fi-input-wrp.fi-invalid:focus-within,
+    html.dark .fi-input-wrp.fi-invalid:focus-within {
+        border-color: #dc2626 !important;
+        box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2) !important;
     }
 
     /* Wadah Isi Input: Block Lebar Penuh agar Seluruh Child Mengisi Penuh Box */
@@ -333,7 +344,6 @@
         align-items: center !important;
         justify-content: space-between !important;
         padding: 0.55rem 2.25rem 0.55rem 0.875rem !important;
-        background: transparent !important;
         background-color: transparent !important;
         border: none !important;
         outline: none !important;
@@ -351,6 +361,10 @@
 
     html.dark .fi-select-input-btn {
         color: #f8fafc !important;
+    }
+
+    .fi-select-input-ctn-clearable .fi-select-input-btn {
+        padding-right: 3.5rem !important;
     }
 
     .fi-select-input-value-ctn {
@@ -461,7 +475,7 @@
         padding: 0.55rem 2rem 0.55rem 0.875rem !important;
         font-size: 0.875rem !important;
         font-weight: 500 !important;
-        background: transparent !important;
+        background-color: transparent !important;
         border: none !important;
         outline: none !important;
         cursor: pointer !important;
@@ -723,9 +737,7 @@
         align-items: center !important;
     }
 
-    .fi-input-wrp-actions button,
-    .fi-ac-icon-btn-action,
-    .fi-icon-btn:not(.fi-ac-btn-group) {
+    .fi-input-wrp-actions button {
         background: transparent !important;
         border: none !important;
         outline: none !important;
@@ -739,9 +751,34 @@
         transition: color 0.15s, background-color 0.15s !important;
     }
 
-    /* Pastikan tombol grup aksi responsif (⋮ di HP, Tindakan di desktop) tidak tampil ganda */
+    .fi-ac-icon-btn-action,
+    .fi-icon-btn {
+        background: transparent !important;
+        border: none !important;
+        outline: none !important;
+        box-shadow: none !important;
+        cursor: pointer !important;
+        padding: 0.3rem !important;
+        border-radius: 0.5rem !important;
+        transition: color 0.15s, background-color 0.15s !important;
+    }
+
+    /* Pastikan tombol grup aksi responsif (⋮ di HP, Tindakan di desktop) tidak tampil ganda di seluruh breakpoint */
     @media (min-width: 640px) {
+        .fi-icon-btn:has(+ .fi-btn.fi-labeled-from-sm),
         .fi-dropdown-trigger > .fi-ac-btn-group.fi-icon-btn {
+            display: none !important;
+        }
+    }
+
+    @media (min-width: 768px) {
+        .fi-icon-btn:has(+ .fi-btn.fi-labeled-from-md) {
+            display: none !important;
+        }
+    }
+
+    @media (min-width: 1024px) {
+        .fi-icon-btn:has(+ .fi-btn.fi-labeled-from-lg) {
             display: none !important;
         }
     }
@@ -753,31 +790,33 @@
     }
 
     html:not(.dark) .fi-input-wrp-actions button,
-    html:not(.dark) .fi-ac-icon-btn-action,
-    html:not(.dark) .fi-icon-btn {
+    html:not(.dark) .fi-ac-icon-btn-action:not(.fi-color),
+    html:not(.dark) .fi-icon-btn:not(.fi-color) {
         color: #94a3b8 !important;
     }
 
     html.dark .fi-input-wrp-actions button,
-    html.dark .fi-ac-icon-btn-action,
-    html.dark .fi-icon-btn {
+    html.dark .fi-ac-icon-btn-action:not(.fi-color),
+    html.dark .fi-icon-btn:not(.fi-color) {
         color: #94a3b8 !important;
     }
 
     .fi-input-wrp-actions button[x-cloak],
     .fi-input-wrp-actions button[style*="display: none"],
-    .fi-input-wrp-actions button.hidden {
+    .fi-input-wrp-actions button.hidden,
+    .fi-icon-btn[x-cloak],
+    .fi-icon-btn.hidden {
         display: none !important;
     }
 
     html:not(.dark) .fi-input-wrp-actions button:hover,
-    html:not(.dark) .fi-icon-btn:hover {
+    html:not(.dark) .fi-icon-btn:not(.fi-color):hover {
         color: #475569 !important;
         background-color: #f1f5f9 !important;
     }
 
     html.dark .fi-input-wrp-actions button:hover,
-    html.dark .fi-icon-btn:hover {
+    html.dark .fi-icon-btn:not(.fi-color):hover {
         color: #e2e8f0 !important;
         background-color: #334155 !important;
     }
@@ -789,14 +828,16 @@
         display: block !important;
     }
 
-    /* 6. Checkbox & Remember Me */
-    label[for="form.remember"],
+    /* 6. Checkbox Form (tanpa menggeser checkbox seleksi di dalam sel tabel) */
     label:has(input[type="checkbox"]) {
         display: inline-flex !important;
         align-items: center !important;
         gap: 0.6rem !important;
         cursor: pointer !important;
         user-select: none !important;
+    }
+
+    .fi-fo-field label:has(input[type="checkbox"]) {
         margin-top: 0.5rem !important;
     }
 
@@ -883,81 +924,11 @@
         box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.25) !important;
     }
 
-    html:not(.dark) label[for="form.remember"] .fi-fo-field-label-content {
-        color: #475569 !important;
-    }
-
-    html.dark label[for="form.remember"] .fi-fo-field-label-content {
-        color: #cbd5e1 !important;
-    }
-
-    label[for="form.remember"] .fi-fo-field-label-content {
-        font-size: 0.8125rem !important;
-        font-weight: 600 !important;
-        text-transform: none !important;
-        letter-spacing: normal !important;
-        margin: 0 !important;
-    }
-
-    /* 7. Action Button: Tombol Masuk Khusus Halaman Login */
+    /* 7. Action Button Halaman Profil Sederhana (Filament Simple Layout) */
     .fi-simple-layout .fi-sc-actions,
     .fi-simple-main .fi-sc-actions,
-    .fi-simple-layout #content\.form-actions,
-    .fi-simple-layout .fi-ac.fi-width-full {
-        width: 100% !important;
+    .fi-simple-layout #content\.form-actions {
         margin-top: 1.25rem !important;
-        display: block !important;
-    }
-
-    .fi-simple-layout form button[type="submit"],
-    .fi-simple-main form button[type="submit"] {
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        width: 100% !important;
-        min-height: 46px !important;
-        height: 46px !important;
-        padding: 0.75rem 1.5rem !important;
-        border-radius: 0.625rem !important; /* 10px rapi */
-        font-weight: 700 !important;
-        font-size: 0.9375rem !important;
-        color: #ffffff !important;
-        background-color: #d97706 !important; /* Amber solid standar yang tenang */
-        border: none !important;
-        cursor: pointer !important;
-        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
-        transition: background-color 0.15s ease !important;
-        transform: none !important;
-        box-sizing: border-box !important;
-    }
-
-    .fi-simple-layout form button[type="submit"]:hover,
-    .fi-simple-main form button[type="submit"]:hover {
-        background-color: #b45309 !important;
-        transform: none !important;
-        filter: none !important;
-        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
-    }
-
-    .fi-simple-layout form button[type="submit"]:active,
-    .fi-simple-main form button[type="submit"]:active {
-        background-color: #92400e !important;
-        transform: none !important;
-    }
-
-    .fi-simple-layout form button[type="submit"] span,
-    .fi-simple-main form button[type="submit"] span {
-        color: #ffffff !important;
-        font-weight: 700 !important;
-        font-size: 0.9375rem !important;
-        display: inline-block !important;
-    }
-
-    .fi-simple-layout form button[type="submit"] svg,
-    .fi-simple-main form button[type="submit"] svg {
-        color: #ffffff !important;
-        width: 20px !important;
-        height: 20px !important;
     }
 
     /* 8. Fix Tombol Logout di Dashboard Panel (AccountWidget) agar Tidak Dobel */
@@ -1038,12 +1009,14 @@
     }
 
     /* Pastikan satu tombol toggle sidebar (hamburger / close) tampil konsisten di desktop & mobile */
-    .fi-topbar-open-sidebar-btn:not([style*="display: none"]),
-    .fi-topbar-close-sidebar-btn:not([style*="display: none"]) {
+    .fi-topbar-open-sidebar-btn:not([x-cloak]):not([style*="display: none"]),
+    .fi-topbar-close-sidebar-btn:not([x-cloak]):not([style*="display: none"]) {
         display: inline-flex !important;
         margin-right: 0.5rem !important;
     }
 
+    .fi-topbar-open-sidebar-btn[x-cloak],
+    .fi-topbar-close-sidebar-btn[x-cloak],
     .fi-topbar-open-sidebar-btn[style*="display: none"],
     .fi-topbar-close-sidebar-btn[style*="display: none"] {
         display: none !important;
@@ -1289,54 +1262,4 @@
         box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.3) !important;
     }
 
-    /* 12. Helper Styling untuk Elemen Login Kustom */
-    html:not(.dark) .fi-login-title {
-        color: #0f172a !important;
-    }
-
-    html.dark .fi-login-title {
-        color: #f8fafc !important;
-    }
-
-    html:not(.dark) .fi-login-subtitle {
-        color: #64748b !important;
-    }
-
-    html.dark .fi-login-subtitle {
-        color: #94a3b8 !important;
-    }
-
-    html:not(.dark) .fi-login-back-btn {
-        color: #64748b !important;
-    }
-
-    html.dark .fi-login-back-btn {
-        color: #94a3b8 !important;
-    }
-
-    html:not(.dark) .fi-login-back-btn:hover {
-        color: #0f172a !important;
-    }
-
-    html.dark .fi-login-back-btn:hover {
-        color: #f8fafc !important;
-    }
-
-    html:not(.dark) .fi-login-badge {
-        background-color: #f1f5f9 !important;
-        color: #475569 !important;
-    }
-
-    html.dark .fi-login-badge {
-        background-color: #1e293b !important;
-        color: #94a3b8 !important;
-    }
-
-    html:not(.dark) .fi-login-divider {
-        border-color: #f1f5f9 !important;
-    }
-
-    html.dark .fi-login-divider {
-        border-color: #1e293b !important;
-    }
 </style>

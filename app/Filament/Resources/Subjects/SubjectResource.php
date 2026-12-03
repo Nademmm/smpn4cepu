@@ -101,6 +101,16 @@ class SubjectResource extends Resource
         return static::isSuperAdmin();
     }
 
+    public static function canDeleteAny(): bool
+    {
+        return static::isSuperAdmin();
+    }
+
+    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        return parent::getEloquentQuery()->with('teachers');
+    }
+
     public static function form(Schema $schema): Schema
     {
         return SubjectForm::configure($schema);

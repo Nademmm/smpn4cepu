@@ -57,7 +57,7 @@ class LibraryBookResource extends Resource
 
     public static function getGloballySearchableAttributes(): array
     {
-        return ['title', 'author', 'isbn', 'publisher', 'category'];
+        return [];
     }
 
     public static function getGlobalSearchResultDetails(\Illuminate\Database\Eloquent\Model $record): array

@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class PasswordController extends Controller
 {
@@ -22,9 +24,20 @@ class PasswordController extends Controller
             'password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',
         ]);
 
-        $request->user()->update([
-            'password' => Hash::make($validated['password']),
+        $user = $request->user();
+        $newHashedPassword = Hash::make($validated['password']);
+
+        $user->forceFill([
+            'password' => $newHashedPassword,
+            'remember_token' => Str::random(60),
+        ])->save();
+
+        // Sinkronkan hash sesi agar Filament AuthenticateSession tidak menendang pengguna admin/guru.
+        $request->session()->put([
+            'password_hash_web' => $newHashedPassword,
+            'password_hash_' . Auth::getDefaultDriver() => $newHashedPassword,
         ]);
+        $request->session()->regenerate();
 
         return back()->with('password_status', 'Kata sandi Anda berhasil diperbarui.');
     }

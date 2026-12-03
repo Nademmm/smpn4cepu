@@ -17,7 +17,7 @@ class AcademicHistoriesRelationManager extends RelationManager
         return $table
             ->recordTitleAttribute('student_class')
             ->columns([
-                TextColumn::make('academicYear.academic_year')
+                TextColumn::make('academicYear.name')
                     ->label('Tahun Ajaran')
                     ->badge()
                     ->color('primary')
@@ -40,6 +40,7 @@ class AcademicHistoriesRelationManager extends RelationManager
                     ->formatStateUsing(fn (?string $state): string => match ($state) {
                         'aktif' => 'Aktif',
                         'persiapan' => 'Persiapan Naik Kelas',
+                        'tinggal_kelas' => 'Tinggal Kelas',
                         'lulus' => 'Lulus (Alumni)',
                         'mutasi_keluar' => 'Pindah Sekolah',
                         'ditutup' => 'Riwayat Tahun Lalu',
@@ -47,7 +48,7 @@ class AcademicHistoriesRelationManager extends RelationManager
                     })
                     ->color(fn (?string $state): string => match ($state) {
                         'aktif' => 'success',
-                        'persiapan' => 'warning',
+                        'persiapan', 'tinggal_kelas' => 'warning',
                         'lulus' => 'info',
                         'mutasi_keluar' => 'danger',
                         default => 'gray',

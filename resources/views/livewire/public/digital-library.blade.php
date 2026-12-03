@@ -1,7 +1,7 @@
 <div
     class="space-y-8"
     x-effect="
-        const modalActive = $wire.showPdfModal || $wire.showDetailModal || $wire.showBorrowModal || $wire.showTicketModal;
+        const modalActive = $wire.showPdfModal || $wire.showDetailModal || $wire.showBorrowModal || $wire.showTicketModal || $wire.showHistoryModal || $wire.showCheckTicketModal;
         document.documentElement.classList.toggle('overflow-hidden', modalActive);
         document.body.classList.toggle('overflow-hidden', modalActive);
     "
@@ -768,135 +768,166 @@
                         @endif
 
                         {{-- Form Inputs --}}
-                        <div class="space-y-3.5 text-xs">
-                            {{-- 1. Pilihan Kelas / Rombel Siswa Sesuai Setup Sekolah --}}
-                            <div>
-                                <label for="borrower-class-select" class="block font-bold text-navy mb-1">
-                                    Pilih Kelas / Rombel Siswa <span class="text-rose-500">*</span>
-                                </label>
-                                <select
-                                    id="borrower-class-select"
-                                    wire:model.live="selectedClassFilter"
-                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none text-navy font-semibold text-xs min-h-[44px]"
-                                >
-                                    <option value="">-- Pilih Kelas Terlebih Dahulu --</option>
-                                    <optgroup label="Tingkat Kelas VII (Angkatan 7)">
-                                        @foreach ($this->availableClasses as $cls)
-                                            @if (str_starts_with($cls, '7'))
-                                                <option value="{{ $cls }}">Kelas {{ $cls }}</option>
-                                            @endif
-                                        @endforeach
-                                    </optgroup>
-                                    <optgroup label="Tingkat Kelas VIII (Angkatan 8)">
-                                        @foreach ($this->availableClasses as $cls)
-                                            @if (str_starts_with($cls, '8'))
-                                                <option value="{{ $cls }}">Kelas {{ $cls }}</option>
-                                            @endif
-                                        @endforeach
-                                    </optgroup>
-                                    <optgroup label="Tingkat Kelas IX (Angkatan 9)">
-                                        @foreach ($this->availableClasses as $cls)
-                                            @if (str_starts_with($cls, '9'))
-                                                <option value="{{ $cls }}">Kelas {{ $cls }}</option>
-                                            @endif
-                                        @endforeach
-                                    </optgroup>
-                                    <optgroup label="Pendidik & Staf Sekolah">
-                                        <option value="Guru / Tenaga Pendidik">Guru / Tenaga Pendidik</option>
-                                    </optgroup>
-                                </select>
-                            </div>
-
-                            {{-- 2. Pilihan Nama Siswa Berdasarkan Kelas yang Dipilih --}}
-                            @if ($selectedClassFilter && $selectedClassFilter !== 'Guru / Tenaga Pendidik' && !$isManualBorrower)
-                                <div>
-                                    <div class="flex items-center justify-between mb-1">
-                                        <label for="borrower-student-select" class="block font-bold text-navy">
-                                            Nama Siswa (Kelas {{ $selectedClassFilter }}) <span class="text-rose-500">*</span>
-                                        </label>
-                                        <button
-                                            type="button"
-                                            wire:click="toggleManualBorrower"
-                                            class="text-[11px] text-brand hover:underline font-bold cursor-pointer"
-                                        >
-                                            Ketik Nama Manual
-                                        </button>
+                        @guest
+                            <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 space-y-3 text-xs">
+                                <div class="flex items-start gap-2.5">
+                                    <x-app-icon name="shield" class="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                                    <div class="space-y-1">
+                                        <p class="font-extrabold text-sm text-navy">Masuk Akun Sekolah Terlebih Dahulu</p>
+                                        <p class="leading-relaxed text-ink-soft">
+                                            Untuk menjaga keamanan data peminjam dan kuota buku, reservasi peminjaman buku fisik wajib menggunakan akun sekolah (Siswa atau Guru).
+                                        </p>
                                     </div>
+                                </div>
+                                <a
+                                    href="{{ route('login') }}"
+                                    class="btn-primary w-full justify-center text-xs font-extrabold min-h-[44px] inline-flex items-center gap-2"
+                                >
+                                    <x-app-icon name="user" class="w-4 h-4 text-white" />
+                                    <span>Masuk ke Portal Akun</span>
+                                </a>
+                            </div>
+                        @else
+                        <div class="space-y-3.5 text-xs">
+                            @if ($this->canSelectAnyStudent())
+                                {{-- 1. Pilihan Kelas / Rombel (Khusus Staf / Guru untuk Bantu Reservasi) --}}
+                                <div>
+                                    <label for="borrower-class-select" class="block font-bold text-navy mb-1">
+                                        Pilih Kelas / Rombel Peminjam <span class="text-rose-500">*</span>
+                                    </label>
                                     <select
-                                        id="borrower-student-select"
-                                        wire:change="selectStudent($event.target.value)"
+                                        id="borrower-class-select"
+                                        wire:model.live="selectedClassFilter"
                                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none text-navy font-semibold text-xs min-h-[44px]"
                                     >
-                                        <option value="">-- Pilih Nama Siswa dari Daftar --</option>
-                                        @foreach ($this->studentsInSelectedClass as $st)
-                                            <option value="{{ $st->id }}" @selected($borrowerName === $st->name)>
-                                                {{ $st->name }} {{ $st->nisn ? '(NISN: ' . $st->nisn . ')' : '' }}
-                                            </option>
-                                        @endforeach
+                                        <option value="">-- Pilih Kelas Terlebih Dahulu --</option>
+                                        <optgroup label="Tingkat Kelas VII (Angkatan 7)">
+                                            @foreach ($this->availableClasses as $cls)
+                                                @if (str_starts_with($cls, '7'))
+                                                    <option value="{{ $cls }}">Kelas {{ $cls }}</option>
+                                                @endif
+                                            @endforeach
+                                        </optgroup>
+                                        <optgroup label="Tingkat Kelas VIII (Angkatan 8)">
+                                            @foreach ($this->availableClasses as $cls)
+                                                @if (str_starts_with($cls, '8'))
+                                                    <option value="{{ $cls }}">Kelas {{ $cls }}</option>
+                                                @endif
+                                            @endforeach
+                                        </optgroup>
+                                        <optgroup label="Tingkat Kelas IX (Angkatan 9)">
+                                            @foreach ($this->availableClasses as $cls)
+                                                @if (str_starts_with($cls, '9'))
+                                                    <option value="{{ $cls }}">Kelas {{ $cls }}</option>
+                                                @endif
+                                            @endforeach
+                                        </optgroup>
+                                        <optgroup label="Pendidik & Staf Sekolah">
+                                            <option value="Guru / Tenaga Pendidik">Guru / Tenaga Pendidik</option>
+                                        </optgroup>
                                     </select>
-                                    @error('borrowerName')
-                                        <span class="text-[11px] text-rose-600 font-bold block mt-1">{{ $message }}</span>
-                                    @enderror
                                 </div>
-                            @else
-                                {{-- Input Nama Manual / Akun Guru / Tamu --}}
-                                <div>
-                                    <div class="flex items-center justify-between mb-1">
-                                        <label for="borrower-name" class="block font-bold text-navy">
-                                            Nama Lengkap Peminjam <span class="text-rose-500">*</span>
-                                        </label>
-                                        @if ($selectedClassFilter && $selectedClassFilter !== 'Guru / Tenaga Pendidik')
+
+                                {{-- 2. Pilihan Nama Siswa Berdasarkan Kelas yang Dipilih --}}
+                                @if ($selectedClassFilter && $selectedClassFilter !== 'Guru / Tenaga Pendidik' && !$isManualBorrower)
+                                    <div>
+                                        <div class="flex items-center justify-between mb-1">
+                                            <label for="borrower-student-select" class="block font-bold text-navy">
+                                                Nama Siswa (Kelas {{ $selectedClassFilter }}) <span class="text-rose-500">*</span>
+                                            </label>
                                             <button
                                                 type="button"
                                                 wire:click="toggleManualBorrower"
                                                 class="text-[11px] text-brand hover:underline font-bold cursor-pointer"
                                             >
-                                                Pilih dari Daftar Siswa
+                                                Ketik Nama Manual
                                             </button>
-                                        @endif
+                                        </div>
+                                        <select
+                                            id="borrower-student-select"
+                                            wire:change="selectStudent($event.target.value)"
+                                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none text-navy font-semibold text-xs min-h-[44px]"
+                                        >
+                                            <option value="">-- Pilih Nama Siswa dari Daftar --</option>
+                                            @foreach ($this->studentsInSelectedClass as $st)
+                                                <option value="{{ $st->id }}" @selected($borrowerName === $st->name)>
+                                                    {{ $st->name }} {{ $st->nisn ? '(NISN: ' . $st->nisn . ')' : '' }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        @error('borrowerName')
+                                            <span class="text-[11px] text-rose-600 font-bold block mt-1">{{ $message }}</span>
+                                        @enderror
                                     </div>
-                                    <input
-                                        id="borrower-name"
-                                        type="text"
-                                        wire:model="borrowerName"
-                                        placeholder="Contoh: Muhammad Rizky Pratama"
-                                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none text-navy font-medium"
-                                    />
-                                    @error('borrowerName')
-                                        <span class="text-[11px] text-rose-600 font-bold block mt-1">{{ $message }}</span>
-                                    @enderror
+                                @else
+                                    {{-- Input Nama Manual / Akun Guru --}}
+                                    <div>
+                                        <div class="flex items-center justify-between mb-1">
+                                            <label for="borrower-name" class="block font-bold text-navy">
+                                                Nama Lengkap Peminjam <span class="text-rose-500">*</span>
+                                            </label>
+                                            @if ($selectedClassFilter && $selectedClassFilter !== 'Guru / Tenaga Pendidik')
+                                                <button
+                                                    type="button"
+                                                    wire:click="toggleManualBorrower"
+                                                    class="text-[11px] text-brand hover:underline font-bold cursor-pointer"
+                                                >
+                                                    Pilih dari Daftar Siswa
+                                                </button>
+                                            @endif
+                                        </div>
+                                        <input
+                                            id="borrower-name"
+                                            type="text"
+                                            wire:model="borrowerName"
+                                            placeholder="Contoh: Muhammad Rizky Pratama"
+                                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none text-navy font-medium"
+                                        />
+                                        @error('borrowerName')
+                                            <span class="text-[11px] text-rose-600 font-bold block mt-1">{{ $message }}</span>
+                                        @enderror
+                                    </div>
+                                @endif
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label for="borrower-nisn" class="block font-bold text-navy mb-1">
+                                            NISN / NIP (Identitas)
+                                        </label>
+                                        <input
+                                            id="borrower-nisn"
+                                            type="text"
+                                            wire:model="borrowerNisn"
+                                            placeholder="10 digit NISN atau NIP"
+                                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none text-navy font-medium"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label for="borrower-class" class="block font-bold text-navy mb-1">
+                                            Kelas / Rombel / Jabatan <span class="text-rose-500">*</span>
+                                        </label>
+                                        <input
+                                            id="borrower-class"
+                                            type="text"
+                                            wire:model="borrowerClass"
+                                            placeholder="Contoh: 7A / 8B / 9C"
+                                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none text-navy font-medium bg-slate-50"
+                                        />
+                                        @error('borrowerClass')
+                                            <span class="text-[11px] text-rose-600 font-bold block mt-1">{{ $message }}</span>
+                                        @enderror
+                                    </div>
+                                </div>
+                            @else
+                                {{-- Identitas Terverifikasi Akun Siswa --}}
+                                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                                    <span class="text-[10px] font-bold text-ink-mute uppercase tracking-wider block">Identitas Peminjam Terverifikasi</span>
+                                    <p class="font-extrabold text-sm text-navy">{{ $borrowerName }}</p>
+                                    <p class="text-[11px] text-ink-soft font-semibold">
+                                        Kelas {{ $borrowerClass }}@if($borrowerNisn) · NISN {{ $borrowerNisn }}@endif
+                                    </p>
                                 </div>
                             @endif
-
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div>
-                                    <label for="borrower-nisn" class="block font-bold text-navy mb-1">
-                                        NISN / NIP (Identitas)
-                                    </label>
-                                    <input
-                                        id="borrower-nisn"
-                                        type="text"
-                                        wire:model="borrowerNisn"
-                                        placeholder="10 digit NISN atau NIP"
-                                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none text-navy font-medium"
-                                    />
-                                </div>
-                                <div>
-                                    <label for="borrower-class" class="block font-bold text-navy mb-1">
-                                        Kelas / Rombel / Jabatan <span class="text-rose-500">*</span>
-                                    </label>
-                                    <input
-                                        id="borrower-class"
-                                        type="text"
-                                        wire:model="borrowerClass"
-                                        placeholder="Contoh: 7A / 8B / 9C"
-                                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none text-navy font-medium bg-slate-50"
-                                    />
-                                    @error('borrowerClass')
-                                        <span class="text-[11px] text-rose-600 font-bold block mt-1">{{ $message }}</span>
-                                    @enderror
-                                </div>
-                            </div>
 
                             <div>
                                 <label for="pickup-date" class="block font-bold text-navy mb-1">
@@ -933,6 +964,7 @@
                                 <strong>Petunjuk:</strong> Setelah mengajukan, sistem akan menerbitkan <strong>Tiket Digital QR Code</strong>. Tunjukkan tiket tersebut kepada petugas di Ruang Perpustakaan SMPN 4 Cepu saat mengambil buku fisik.
                             </div>
                         </div>
+                        @endguest
                     </div>
 
                     {{-- Footer Modal --}}
@@ -942,8 +974,9 @@
                             wire:click="closeBorrowModal"
                             class="btn-ghost text-xs min-h-[44px]"
                         >
-                            Batal
+                            {{ Auth::check() ? 'Batal' : 'Tutup' }}
                         </button>
+                        @auth
                         <button
                             type="button"
                             wire:click="submitBorrow"
@@ -954,6 +987,7 @@
                             <span wire:loading.remove>Konfirmasi & Dapatkan Tiket QR Code</span>
                             <span wire:loading>Memproses Tiket...</span>
                         </button>
+                        @endauth
                     </div>
                 </div>
             </div>

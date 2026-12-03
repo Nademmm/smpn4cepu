@@ -22,13 +22,11 @@ class LoginController extends Controller
         if (Auth::check()) {
             /** @var User|null $user */
             $user = Auth::user();
-            if ($user instanceof User && $user->hasRole('siswa')) {
-                return redirect()->intended(route('quizzes'));
+            if ($user instanceof User) {
+                return $this->redirectForAuthenticatedUser($user);
             }
-            if ($user instanceof User && $user->canAccessPanel(\Filament\Facades\Filament::getPanel('admin'))) {
-                return redirect()->intended(route('filament.admin.pages.dashboard'));
-            }
-            return redirect()->intended(route('home'));
+
+            return redirect()->route('home');
         }
 
         return view('pages.auth.login');
@@ -39,7 +37,7 @@ class LoginController extends Controller
      */
     public function login(Request $request): RedirectResponse
     {
-        if (!$request->filled('login_id') && $request->filled('login')) {
+        if (! $request->filled('login_id') && $request->filled('login')) {
             $request->merge(['login_id' => $request->input('login')]);
         }
 
@@ -59,6 +57,7 @@ class LoginController extends Controller
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
+
             return back()->withInput($request->only('login_id', 'login', 'remember'))
                 ->withErrors([
                     'login_id' => 'Terlalu banyak percobaan masuk. Silakan coba lagi dalam ' . $seconds . ' detik.',
@@ -67,40 +66,53 @@ class LoginController extends Controller
         }
 
         // Cari user secara terarah menggunakan indeks spesifik (email / NISN / NIP) dengan eager-loading roles
-        $user = null;
+        $candidates = collect();
         if (str_contains($loginInput, '@')) {
-            $user = User::with('roles')->where('email', Str::lower($loginInput))->first();
+            $candidates = User::with('roles')->where('email', Str::lower($loginInput))->limit(5)->get();
         } elseif (ctype_digit($loginInput) && strlen($loginInput) <= 12) {
-            $user = User::with('roles')->where('nisn', $loginInput)->first();
+            $candidates = User::with('roles')->where('nisn', $loginInput)->limit(5)->get();
         } elseif (ctype_digit($loginInput) && strlen($loginInput) > 12) {
-            $user = User::with('roles')->where('nip', $loginInput)->first();
+            $candidates = User::with('roles')->where('nip', $loginInput)->limit(5)->get();
         }
 
-        if (! $user) {
-            $user = User::with('roles')
+        if ($candidates->isEmpty()) {
+            $candidates = User::with('roles')
                 ->where('email', $loginInput)
                 ->orWhere('nisn', $loginInput)
                 ->orWhere('nip', $loginInput)
-                ->first()
-                ?? User::with('roles')->whereRaw('LOWER(name) = ?', [Str::lower($loginInput)])->first();
+                ->limit(5)
+                ->get();
         }
 
-        if ($user && Hash::check($password, $user->password)) {
+        if ($candidates->isEmpty()) {
+            $candidates = User::with('roles')
+                ->whereRaw('LOWER(name) = ?', [Str::lower($loginInput)])
+                ->limit(10)
+                ->get();
+        }
+
+        /** @var User|null $user */
+        $user = $candidates->first(fn (User $candidate): bool => Hash::check($password, $candidate->password));
+
+        if ($user) {
+            if (in_array($user->status, ['alumni', 'mutasi_keluar'], true) && ! $user->canAccessPanel(\Filament\Facades\Filament::getPanel('admin'))) {
+                $statusLabel = $user->status === 'alumni' ? 'Alumni (Sudah Lulus)' : 'Mutasi Keluar';
+
+                return back()->withInput($request->only('login_id', 'login', 'remember'))
+                    ->withErrors([
+                        'login_id' => "Akun peserta didik ini berstatus {$statusLabel} sehingga tidak lagi aktif untuk masuk portal belajar.",
+                    ]);
+            }
+
             Auth::login($user, $remember);
             RateLimiter::clear($throttleKey);
             $request->session()->regenerate();
 
-            if ($user->hasRole('siswa')) {
-                return redirect()->intended(route('quizzes'))
-                    ->with('status', 'Selamat datang, ' . $user->name . '! Anda berhasil masuk ke portal belajar.');
-            }
+            $welcomeMessage = $user->canAccessPanel(\Filament\Facades\Filament::getPanel('admin'))
+                ? 'Selamat datang kembali, ' . $user->name . '.'
+                : 'Selamat datang, ' . $user->name . '! Anda berhasil masuk ke portal belajar.';
 
-            if ($user->hasRole(['super_admin', 'operator_sekolah', 'guru', 'wali_kelas', 'staf_perpus', 'panitia_pilketos'])) {
-                return redirect()->intended(route('filament.admin.pages.dashboard'))
-                    ->with('status', 'Selamat datang kembali, ' . $user->name . '.');
-            }
-
-            return redirect()->intended(route('home'));
+            return $this->redirectForAuthenticatedUser($user)->with('status', $welcomeMessage);
         }
 
         RateLimiter::hit($throttleKey, 60);
@@ -116,10 +128,56 @@ class LoginController extends Controller
      */
     public function logout(Request $request): RedirectResponse
     {
+        $redirectTo = (string) $request->input('redirect_to', '');
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        if ($redirectTo === 'login') {
+            return redirect()->route('login')->with('status', 'Anda telah keluar. Silakan masuk menggunakan akun lain.');
+        }
+
         return redirect('/')->with('status', 'Anda telah berhasil keluar dari portal akun.');
+    }
+
+    /**
+     * Arahkan pengguna terautentikasi ke tujuan aman sesuai perannya,
+     * mencegah url.intended lintas peran (misal siswa dilempar ke /admin -> 403).
+     */
+    private function redirectForAuthenticatedUser(User $user): RedirectResponse
+    {
+        $canAccessAdmin = $user->canAccessPanel(\Filament\Facades\Filament::getPanel('admin'));
+        $defaultUrl = $canAccessAdmin
+            ? route('filament.admin.pages.dashboard')
+            : ($user->hasRole('siswa') ? route('quizzes') : route('home'));
+
+        $intended = session()->pull('url.intended');
+        if (is_string($intended) && $intended !== '') {
+            $path = (string) parse_url($intended, PHP_URL_PATH);
+            $normalizedPath = '/' . ltrim($path, '/');
+
+            $isAdminPath = $normalizedPath === '/admin' || str_starts_with($normalizedPath, '/admin/');
+            $isLibraryAdminPath = str_starts_with($normalizedPath, '/admin/books/barcode-print')
+                || str_starts_with($normalizedPath, '/admin/book-copies/')
+                || str_starts_with($normalizedPath, '/admin/circulation/')
+                || (str_starts_with($normalizedPath, '/admin/books/') && str_ends_with($normalizedPath, '/barcode-svg'));
+
+            $allowed = true;
+            if ($isAdminPath && ! $canAccessAdmin) {
+                $allowed = false;
+            } elseif ($isLibraryAdminPath && ! $user->hasAnyRole(['super_admin', 'staf_perpus'])) {
+                $allowed = false;
+            } elseif ($canAccessAdmin && ! $user->hasRole('siswa') && str_starts_with($normalizedPath, '/belajar/')) {
+                // Cegah admin/guru terlempar ke rute siswa akibat prefetch / tautan beranda sebelumnya.
+                $allowed = false;
+            }
+
+            if ($allowed) {
+                return redirect()->to($intended);
+            }
+        }
+
+        return redirect()->to($defaultUrl);
     }
 }

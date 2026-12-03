@@ -36,6 +36,10 @@ class SchoolFacilitiesTable
             ])
             ->defaultSort('display_order', 'asc')
             ->reorderable('display_order')
+            ->afterReordering(function (): void {
+                \Illuminate\Support\Facades\Cache::forget('public_home_data_v1');
+                \Illuminate\Support\Facades\Cache::forget('public_facilities_v1');
+            })
             ->filters([
                 //
             ])

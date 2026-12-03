@@ -33,14 +33,18 @@ class AcademicYearForm
 
                 Select::make('status')
                     ->label('Status Tahun Ajaran')
-                    ->options([
-                        'persiapan' => 'Persiapan (Perencanaan Kenaikan Kelas)',
-                        'aktif' => 'Aktif (Sedang Berjalan)',
-                        'ditutup' => 'Ditutup (Arsip / Riwayat)',
-                    ])
+                    ->options(fn (?string $operation): array => $operation === 'create'
+                        ? ['persiapan' => 'Persiapan (Perencanaan Kenaikan Kelas)']
+                        : [
+                            'persiapan' => 'Persiapan (Perencanaan Kenaikan Kelas)',
+                            'aktif' => 'Aktif (Sedang Berjalan)',
+                            'ditutup' => 'Ditutup (Arsip / Riwayat)',
+                        ])
                     ->default('persiapan')
+                    ->disabled(fn (?string $operation): bool => $operation === 'edit')
+                    ->dehydrated()
                     ->required()
-                    ->helperText('Gunakan status "Persiapan" untuk menyusun kenaikan kelas sebelum diaktifkan secara resmi.'),
+                    ->helperText('Tahun ajaran baru dimulai dalam status Persiapan. Aktivasi dilakukan melalui tombol "Aktifkan Tahun Ajaran" di halaman daftar agar kenaikan siswa berjalan aman.'),
 
                 DatePicker::make('start_date')
                     ->label('Tanggal Mulai Periode')

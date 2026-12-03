@@ -24,16 +24,15 @@ class AcademicYearService
         $year = AcademicYear::getActive();
 
         if (! $year) {
-            $year = AcademicYear::firstOrCreate(
-                ['name' => '2026/2027'],
-                [
+            $year = AcademicYear::orderByDesc('id')->first()
+                ?? AcademicYear::create([
+                    'name' => '2026/2027',
                     'semester' => 'ganjil',
                     'status' => 'aktif',
                     'start_date' => '2026-07-15',
                     'end_date' => '2027-06-30',
                     'description' => 'Tahun Ajaran Aktif SMP Negeri 4 Cepu',
-                ]
-            );
+                ]);
         }
 
         return $year;
@@ -126,6 +125,10 @@ class AcademicYearService
                     $targetClass = null;
                     $status = 'mutasi_keluar';
                     $notes = $notes ?: "Pindah sekolah / mutasi keluar";
+                } elseif ($action === 'naik_kelas' && ! empty($override['class'])) {
+                    $targetClass = $override['class'];
+                    $status = 'persiapan';
+                    $notes = $notes ?: "Rencana naik ke kelas {$targetClass}";
                 } elseif ($action === 'lulus' || $defaultAction === 'lulus') {
                     $targetClass = null;
                     $status = 'lulus';
@@ -294,7 +297,7 @@ class AcademicYearService
             'duplicates_count' => $duplicates->count(),
             'total_mapped' => $totalMapped,
             'total_active_students' => $totalActiveStudents,
-            'can_activate' => $targetYear->isPlanning() && $duplicates->isEmpty(),
+            'can_activate' => $targetYear->isPlanning() && $duplicates->isEmpty() && $totalMapped > 0,
         ];
     }
 
@@ -365,12 +368,14 @@ class AcademicYearService
                         ]);
                         $mutasiCount++;
                     } else {
-                        // Siswa aktif di rombel baru
+                        // Siswa aktif di rombel baru (pertahankan penanda riwayat 'tinggal_kelas' bila ada)
                         $student->update([
                             'student_class' => $history->student_class,
                             'status' => 'aktif',
                         ]);
-                        $history->update(['status' => 'aktif']);
+                        if ($history->status !== 'tinggal_kelas') {
+                            $history->update(['status' => 'aktif']);
+                        }
                         $updatedCount++;
                     }
                 }
@@ -378,10 +383,10 @@ class AcademicYearService
                 User::$skipStatisticSync = false;
             }
 
-            // 2. Tutup tahun ajaran aktif sebelumnya
-            if ($previousActiveYear && $previousActiveYear->id !== $targetYear->id) {
-                $previousActiveYear->update(['status' => 'ditutup']);
-            }
+            // 2. Tutup seluruh tahun ajaran aktif sebelumnya agar selalu hanya 1 tahun aktif
+            AcademicYear::where('status', 'aktif')
+                ->where('id', '!=', $targetYear->id)
+                ->update(['status' => 'ditutup']);
 
             // 3. Aktifkan tahun ajaran target
             $targetYear->update(['status' => 'aktif']);

@@ -33,7 +33,7 @@ class QuizAttemptsRelationManager extends RelationManager
         return $table
             ->recordTitleAttribute('participant_identifier')
             ->columns([
-                TextColumn::make('academicYear.academic_year')
+                TextColumn::make('academicYear.name')
                     ->label('Tahun Ajaran')
                     ->badge()
                     ->color('gray')
@@ -80,7 +80,7 @@ class QuizAttemptsRelationManager extends RelationManager
             ->filters([
                 SelectFilter::make('academic_year_id')
                     ->label('Filter Tahun Ajaran')
-                    ->relationship('academicYear', 'academic_year')
+                    ->relationship('academicYear', 'name')
                     ->preload(),
             ])
             ->defaultSort('created_at', 'desc')

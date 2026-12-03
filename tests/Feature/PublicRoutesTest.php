@@ -7,6 +7,7 @@ use App\Models\Book;
 use App\Models\Post;
 use App\Models\QuestionBank;
 use App\Models\SchoolDocument;
+use App\Models\User;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -87,11 +88,26 @@ class PublicRoutesTest extends TestCase
             ? now()->next(\Carbon\Carbon::MONDAY)->toDateString()
             : now()->addDay()->toDateString();
 
-        // Uji endpoint kanonikal baru
-        $responseNew = $this->postJson('/belajar/perpustakaan/reservasi', [
+        // Tamu tanpa login wajib ditolak (401)
+        $this->postJson('/belajar/perpustakaan/reservasi', [
             'book_id' => $book->id,
-            'borrower_name' => 'Ahmad Fauzi',
+            'borrower_name' => 'Tamu',
             'borrower_class' => '8A',
+            'pickup_date' => $pickupDate,
+        ])->assertStatus(401);
+
+        /** @var User $student1 */
+        $student1 = User::factory()->create([
+            'name' => 'Ahmad Fauzi',
+            'student_class' => '8A',
+            'nisn' => '75' . str_pad((string) random_int(10000000, 99999999), 8, '0', STR_PAD_LEFT),
+            'status' => 'aktif',
+        ]);
+        $student1->assignRole('siswa');
+
+        // Uji endpoint kanonikal baru oleh siswa terautentikasi
+        $responseNew = $this->actingAs($student1)->postJson('/belajar/perpustakaan/reservasi', [
+            'book_id' => $book->id,
             'pickup_date' => $pickupDate,
         ]);
 
@@ -99,11 +115,18 @@ class PublicRoutesTest extends TestCase
             ->assertJson(['success' => true])
             ->assertJsonStructure(['success', 'reservation_code', 'message']);
 
-        // Uji kompatibilitas endpoint lama
-        $response = $this->postJson('/perpustakaan/reservasi', [
+        /** @var User $student2 */
+        $student2 = User::factory()->create([
+            'name' => 'Ahmad Fauzi 2',
+            'student_class' => '8A',
+            'nisn' => '76' . str_pad((string) random_int(10000000, 99999999), 8, '0', STR_PAD_LEFT),
+            'status' => 'aktif',
+        ]);
+        $student2->assignRole('siswa');
+
+        // Uji kompatibilitas endpoint lama oleh siswa terautentikasi
+        $response = $this->actingAs($student2)->postJson('/perpustakaan/reservasi', [
             'book_id' => $book->id,
-            'borrower_name' => 'Ahmad Fauzi 2',
-            'borrower_class' => '8A',
             'pickup_date' => $pickupDate,
         ]);
 

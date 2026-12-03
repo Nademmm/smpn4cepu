@@ -119,7 +119,7 @@ class BookReservation extends Model
 
     public function getDaysLateAttribute(): int
     {
-        if (! $this->due_date) {
+        if (! $this->due_date || ! in_array($this->status, [self::STATUS_BORROWED, self::STATUS_RETURNED], true)) {
             return 0;
         }
 
@@ -192,10 +192,19 @@ class BookReservation extends Model
     protected static function booted(): void
     {
         // Stok fisik dikelola secara transaksional oleh LibraryLoanService.
-        // Satu-satunya pengecualian: menghapus tiket aktif harus melepas eksemplar yang ditahan.
+        // Pengecualian: menghapus tiket aktif harus melepaskan eksemplar yang ditahan tanpa memicu pembuatan salinan baru.
         static::deleted(function (self $reservation) {
-            if (in_array($reservation->status, self::HOLDING_STOCK, true) && $reservation->book) {
-                $reservation->book->increment('physical_stock');
+            if (in_array($reservation->status, self::HOLDING_STOCK, true) && $reservation->book_id) {
+                if ($reservation->status === self::STATUS_BORROWED && $reservation->book_copy_id) {
+                    BookCopy::withoutStockSync(function () use ($reservation) {
+                        $copy = BookCopy::find($reservation->book_copy_id);
+                        if ($copy && $copy->status === BookCopy::STATUS_BORROWED) {
+                            $copy->update(['status' => BookCopy::STATUS_AVAILABLE]);
+                        }
+                    });
+                }
+
+                Book::whereKey($reservation->book_id)->increment('physical_stock');
             }
 
             static::flushCaches();

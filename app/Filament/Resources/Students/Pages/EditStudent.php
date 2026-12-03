@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Students\Pages;
 use App\Filament\Resources\Students\StudentResource;
 use App\Models\ActivityLog;
 use App\Models\User;
+use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Support\Facades\Auth;
@@ -50,8 +51,10 @@ class EditStudent extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make()
-                ->label('Hapus Data Siswa'),
+            PermanentDeleteActionHelper::guardPermanentDelete(
+                DeleteAction::make()->label('Hapus Data Siswa'),
+                'Akun Siswa',
+            ),
         ];
     }
 }

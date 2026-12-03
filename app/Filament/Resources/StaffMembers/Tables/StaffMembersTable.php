@@ -48,6 +48,11 @@ class StaffMembersTable
             ])
             ->defaultSort('display_order', 'asc')
             ->reorderable('display_order')
+            ->afterReordering(function (): void {
+                \Illuminate\Support\Facades\Cache::forget('public_home_data_v1');
+                \Illuminate\Support\Facades\Cache::forget('public_student_stats_v1');
+                \Illuminate\Support\Facades\Cache::forget('admin_school_overview_stats');
+            })
             ->filters([
                 //
             ])

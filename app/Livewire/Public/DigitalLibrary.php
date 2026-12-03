@@ -229,15 +229,38 @@ class DigitalLibrary extends Component
         }
     }
 
+    public function canSelectAnyStudent(): bool
+    {
+        if (! Auth::check()) {
+            return false;
+        }
+
+        /** @var User|null $user */
+        $user = Auth::user();
+
+        return $user instanceof User
+            && $user->hasAnyRole(['super_admin', 'operator_sekolah', 'guru', 'wali_kelas', 'staf_perpus']);
+    }
+
     public function selectStudent(int|string $studentId): void
     {
+        if (! $this->canSelectAnyStudent()) {
+            return;
+        }
+
         if (empty($studentId)) {
             $this->borrowerName = '';
             $this->borrowerNisn = '';
             return;
         }
 
-        $student = User::find((int) $studentId);
+        $student = User::where('id', (int) $studentId)
+            ->whereNotNull('nisn')
+            ->where(function (Builder $q): void {
+                $q->whereNull('status')->orWhere('status', 'aktif');
+            })
+            ->first(['id', 'name', 'nisn', 'student_class']);
+
         if ($student) {
             $this->borrowerName = $student->name;
             $this->borrowerNisn = $student->nisn ?? '';
@@ -257,11 +280,12 @@ class DigitalLibrary extends Component
 
     public function getStudentsInSelectedClassProperty()
     {
-        if (empty($this->selectedClassFilter) || $this->selectedClassFilter === 'Guru / Tenaga Pendidik') {
+        if (! $this->canSelectAnyStudent() || empty($this->selectedClassFilter) || $this->selectedClassFilter === 'Guru / Tenaga Pendidik') {
             return collect();
         }
 
         return User::where('student_class', $this->selectedClassFilter)
+            ->whereNotNull('nisn')
             ->where(function (Builder $q): void {
                 $q->whereNull('status')->orWhere('status', 'aktif');
             })
@@ -283,6 +307,21 @@ class DigitalLibrary extends Component
     {
         $this->borrowErrorMessage = null;
 
+        if (! Auth::check()) {
+            $this->borrowErrorMessage = 'Silakan masuk menggunakan akun sekolah terlebih dahulu untuk melakukan reservasi buku fisik.';
+            return;
+        }
+
+        /** @var User $authUser */
+        $authUser = Auth::user();
+        $canBorrowForOthers = $this->canSelectAnyStudent();
+
+        if (! $canBorrowForOthers) {
+            $this->borrowerName = $authUser->name;
+            $this->borrowerNisn = $authUser->nisn ?? ($authUser->nip ?? '');
+            $this->borrowerClass = $authUser->student_class ?: 'Siswa SMPN 4 Cepu';
+        }
+
         $this->validate([
             'borrowerName' => 'required|string|min:3|max:100',
             'borrowerClass' => 'required|string|min:2|max:50',
@@ -294,22 +333,29 @@ class DigitalLibrary extends Component
             'pickupDate.after_or_equal' => 'Tanggal pengambilan tidak boleh lewat dari hari ini.',
         ]);
 
-        if (!$this->borrowBookId) {
+        if (! $this->borrowBookId) {
             $this->borrowErrorMessage = 'Buku belum dipilih.';
             return;
         }
 
         $service = $loanService ?? app(\App\Services\LibraryLoanService::class);
+        $targetUserId = $canBorrowForOthers ? null : $authUser->id;
+        if ($canBorrowForOthers && ! empty($this->borrowerNisn)) {
+            $matchedBorrower = User::where('nisn', trim($this->borrowerNisn))->first();
+            $targetUserId = $matchedBorrower?->id ?? $authUser->id;
+        } elseif ($canBorrowForOthers) {
+            $targetUserId = $authUser->id;
+        }
 
         try {
             $reservation = $service->reserve(
                 bookId: $this->borrowBookId,
                 name: $this->borrowerName,
                 class: $this->borrowerClass,
-                nisn: !empty($this->borrowerNisn) ? $this->borrowerNisn : null,
+                nisn: ! empty($this->borrowerNisn) ? $this->borrowerNisn : null,
                 pickupDate: $this->pickupDate,
-                notes: !empty($this->borrowNotes) ? $this->borrowNotes : null,
-                userId: Auth::id(),
+                notes: ! empty($this->borrowNotes) ? $this->borrowNotes : null,
+                userId: $targetUserId,
             );
 
             $this->activeReservation = $reservation;
@@ -397,8 +443,20 @@ class DigitalLibrary extends Component
 
         $service = $loanService ?? app(\App\Services\LibraryLoanService::class);
 
-        // Jika input berupa nomor NISN (angka)
+        // Jika input berupa nomor NISN (angka), batasi hanya untuk akun sendiri atau staf/guru terautentikasi
         if (preg_match('/^[0-9]{6,20}$/', $code)) {
+            if (! Auth::check()) {
+                $this->checkTicketErrorMessage = 'Untuk melacak riwayat dengan NISN, silakan masuk menggunakan akun sekolah Anda terlebih dahulu atau gunakan kode tiket (LIB-YYYY-XXXXX).';
+                return;
+            }
+
+            /** @var User|null $viewer */
+            $viewer = Auth::user();
+            if (! $this->canSelectAnyStudent() && $viewer?->nisn !== $code) {
+                $this->checkTicketErrorMessage = 'Anda hanya dapat melacak riwayat peminjaman menggunakan nomor NISN akun sendiri.';
+                return;
+            }
+
             $history = $service->getBorrowerHistory(nisn: $code);
             if ($history->isEmpty()) {
                 $this->checkTicketErrorMessage = "Tidak ditemukan riwayat peminjaman untuk NISN {$code}. Pastikan nomor NISN Anda benar.";

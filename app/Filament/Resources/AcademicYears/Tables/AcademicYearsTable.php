@@ -5,6 +5,7 @@ namespace App\Filament\Resources\AcademicYears\Tables;
 use App\Models\AcademicYear;
 use App\Models\User;
 use App\Services\AcademicYearService;
+use App\Support\ClassroomOptions;
 use App\Support\PermanentDeleteActionHelper;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -39,11 +40,7 @@ class AcademicYearsTable
 
     public static function configure(Table $table): Table
     {
-        $allRombelOptions = [
-            '7A' => 'Kelas 7A', '7B' => 'Kelas 7B', '7C' => 'Kelas 7C', '7D' => 'Kelas 7D', '7E' => 'Kelas 7E', '7F' => 'Kelas 7F', '7G' => 'Kelas 7G',
-            '8A' => 'Kelas 8A', '8B' => 'Kelas 8B', '8C' => 'Kelas 8C', '8D' => 'Kelas 8D', '8E' => 'Kelas 8E', '8F' => 'Kelas 8F', '8G' => 'Kelas 8G',
-            '9A' => 'Kelas 9A', '9B' => 'Kelas 9B', '9C' => 'Kelas 9C', '9D' => 'Kelas 9D', '9E' => 'Kelas 9E', '9F' => 'Kelas 9F',
-        ];
+        $allRombelOptions = ClassroomOptions::selectOptions();
 
         $targetActionOptions = array_merge($allRombelOptions, [
             'lulus' => 'Lulus Sekolah (Menjadi Alumni)',
@@ -200,18 +197,26 @@ class AcademicYearsTable
                             }
                         }
 
-                        $res = $service->saveClassPromotionDraft(
-                            $record->id,
-                            $sourceClass,
-                            $defaultAction,
-                            $overrides
-                        );
+                        try {
+                            $res = $service->saveClassPromotionDraft(
+                                $record->id,
+                                $sourceClass,
+                                $defaultAction,
+                                $overrides
+                            );
 
-                        Notification::make()
-                            ->title("Pemetaan Rombel {$sourceClass} Berhasil Disimpan")
-                            ->body("Sebanyak {$res['total_students']} siswa dari {$sourceClass} telah berhasil dipetakan ke draf tahun ajaran {$record->name}.")
-                            ->success()
-                            ->send();
+                            Notification::make()
+                                ->title("Pemetaan Rombel {$sourceClass} Berhasil Disimpan")
+                                ->body("Sebanyak {$res['total_students']} siswa dari {$sourceClass} telah berhasil dipetakan ke draf tahun ajaran {$record->name}.")
+                                ->success()
+                                ->send();
+                        } catch (\InvalidArgumentException|\RuntimeException $e) {
+                            Notification::make()
+                                ->title('Gagal Menyimpan Pemetaan Kenaikan')
+                                ->body($e->getMessage())
+                                ->danger()
+                                ->send();
+                        }
                     }),
 
                 // 2. Pratinjau & Validasi Kenaikan
@@ -243,13 +248,21 @@ class AcademicYearsTable
                         ->modalHeading(fn (AcademicYear $record): string => "Aktifkan Tahun Ajaran {$record->name}?")
                         ->modalDescription('PERHATIAN: Mengaktifkan tahun ajaran baru akan menutup tahun berjalan dan menerapkan rombel baru ke seluruh akun siswa. Siswa kelas 9 yang lulus akan menjadi alumni, materi kuis dan pinjaman buku perpustakaan tetap aman tersimpan.')
                         ->action(function (AcademicYear $record, AcademicYearService $service): void {
-                            $res = $service->activateYear($record->id);
+                            try {
+                                $res = $service->activateYear($record->id);
 
-                            Notification::make()
-                                ->title("Tahun Ajaran {$record->name} Berhasil Diaktifkan!")
-                                ->body("Tahun lama ditutup. {$res['students_updated']} siswa naik kelas, {$res['alumni_count']} siswa lulus menjadi alumni, dan statistik rombel telah disinkronkan.")
-                                ->success()
-                                ->send();
+                                Notification::make()
+                                    ->title("Tahun Ajaran {$record->name} Berhasil Diaktifkan!")
+                                    ->body("Tahun lama ditutup. {$res['students_updated']} siswa naik kelas, {$res['alumni_count']} siswa lulus menjadi alumni, dan statistik rombel telah disinkronkan.")
+                                    ->success()
+                                    ->send();
+                            } catch (\InvalidArgumentException|\RuntimeException $e) {
+                                Notification::make()
+                                    ->title('Gagal Mengaktifkan Tahun Ajaran')
+                                    ->body($e->getMessage())
+                                    ->danger()
+                                    ->send();
+                            }
                         }),
 
                     PermanentDeleteActionHelper::guardPermanentDelete(

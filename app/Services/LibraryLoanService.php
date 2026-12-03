@@ -142,7 +142,7 @@ class LibraryLoanService
      * Cari tiket dari hasil scan QR atau ketik manual.
      * Toleran terhadap spasi, URL lengkap, huruf kecil, asteris, dan akhiran kode saja.
      */
-    public function findByCode(?string $raw): ?BookReservation
+    public function findByCode(?string $raw, ?string $preferredStatus = null): ?BookReservation
     {
         $raw = trim((string) $raw);
         if ($raw === '') {
@@ -152,7 +152,7 @@ class LibraryLoanService
         // 1. Ekstrak pola kanonik LIB-YYYY-XXXXX dari string apa pun (URL, teks, JSON)
         if (preg_match('/LIB-\d{4}-[A-Z0-9]{4,6}/i', $raw, $matches)) {
             $cleanCode = strtoupper($matches[0]);
-            $ticket = BookReservation::with('book')->where('reservation_code', $cleanCode)->first();
+            $ticket = BookReservation::with(['book', 'bookCopy'])->where('reservation_code', $cleanCode)->first();
             if ($ticket) {
                 return $ticket;
             }
@@ -161,7 +161,7 @@ class LibraryLoanService
         // 2. Jika kode berupa pembersihan alphanumeric standar
         $clean = strtoupper(preg_replace('/[^A-Za-z0-9\-]/', '', $raw));
         if ($clean !== '') {
-            $ticket = BookReservation::with('book')->where('reservation_code', $clean)->first();
+            $ticket = BookReservation::with(['book', 'bookCopy'])->where('reservation_code', $clean)->first();
             if ($ticket) {
                 return $ticket;
             }
@@ -170,7 +170,7 @@ class LibraryLoanService
         // 3. Pencarian toleran jika yang diketik hanya akhiran suffix 4 sampai 6 karakter
         $suffix = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $raw));
         if (strlen($suffix) >= 4 && strlen($suffix) <= 6) {
-            $ticket = BookReservation::with('book')
+            $ticket = BookReservation::with(['book', 'bookCopy'])
                 ->where('reservation_code', 'like', "%-{$suffix}")
                 ->latest()
                 ->first();
@@ -181,6 +181,17 @@ class LibraryLoanService
 
         // 4. Pencarian toleran dengan nomor NISN siswa jika menunjukkan kartu pelajar
         if (preg_match('/^\d{6,16}$/', $suffix)) {
+            if ($preferredStatus !== null) {
+                $preferredTicket = BookReservation::with(['book', 'bookCopy'])
+                    ->where('borrower_nisn', $suffix)
+                    ->where('status', $preferredStatus)
+                    ->latest()
+                    ->first();
+                if ($preferredTicket) {
+                    return $preferredTicket;
+                }
+            }
+
             $ticket = BookReservation::with(['book', 'bookCopy'])
                 ->where('borrower_nisn', $suffix)
                 ->whereIn('status', [BookReservation::STATUS_PENDING, BookReservation::STATUS_BORROWED])
@@ -303,6 +314,10 @@ class LibraryLoanService
                     ->where('status', BookCopy::STATUS_AVAILABLE)
                     ->orderBy('copy_number')
                     ->first();
+
+                if (! $chosenCopy && BookCopy::where('book_id', $r->book_id)->exists()) {
+                    throw new DomainException('Tidak ada eksemplar fisik buku berstatus Tersedia untuk diserahterimakan.');
+                }
             }
 
             if ($chosenCopy) {
@@ -349,6 +364,11 @@ class LibraryLoanService
                 /** @var BookCopy|null $copy */
                 $copy = BookCopy::lockForUpdate()->find($r->book_copy_id);
                 if ($copy) {
+                    if ($copy->status === BookCopy::STATUS_AVAILABLE) {
+                        // Eksemplar sudah dikembalikan ke status Tersedia secara manual sebelumnya, hindari penambahan stok ganda.
+                        $restoreStock = false;
+                    }
+
                     $newCopyStatus = match ($condition) {
                         BookCopy::CONDITION_HEAVY_DAMAGE => BookCopy::STATUS_DAMAGED,
                         BookCopy::CONDITION_LOST => BookCopy::STATUS_LOST,
@@ -416,8 +436,9 @@ class LibraryLoanService
                 throw new DomainException('Perpanjangan sudah mencapai batas maksimal (' . self::MAX_RENEWALS . ' kali).');
             }
 
+            $baseDueDate = $r->due_date ?? Carbon::today();
             $r->update([
-                'due_date' => $r->due_date->copy()->addDays(self::LOAN_DAYS)->toDateString(),
+                'due_date' => $baseDueDate->copy()->addDays(self::LOAN_DAYS)->toDateString(),
                 'renew_count' => $r->renew_count + 1,
             ]);
 

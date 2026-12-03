@@ -16,16 +16,21 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->render(function (\Illuminate\Session\TokenMismatchException $e, \Illuminate\Http\Request $request) {
-            if ($request->expectsJson()) {
+            if ($request->expectsJson() || $request->hasHeader('X-Livewire')) {
                 return response()->json(['message' => 'Sesi keamanan halaman telah diperbarui. Silakan muat ulang halaman.'], 419);
             }
 
             $request->session()->regenerateToken();
 
-            return redirect()
+            $redirect = redirect()
                 ->back()
                 ->withInput($request->except('password', '_token'))
-                ->withErrors(['login_id' => 'Sesi halaman sempat kedaluwarsa karena lama tidak aktif. Silakan tekan tombol Masuk sekali lagi.'])
                 ->with('status', 'Sesi keamanan telah diperbarui otomatis. Silakan ulangi tindakan Anda.');
+
+            if ($request->routeIs('login.post') || $request->is('login')) {
+                $redirect->withErrors(['login_id' => 'Sesi halaman sempat kedaluwarsa karena lama tidak aktif. Silakan tekan tombol Masuk sekali lagi.']);
+            }
+
+            return $redirect;
         });
     })->create();

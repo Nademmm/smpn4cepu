@@ -291,9 +291,9 @@ class Book extends Model
     /**
      * Hitung ulang stok tersedia buku dari eksemplar berstatus Tersedia dikurangi tiket Menunggu.
      */
-    public function recalculateStockFromCopies(): void
+    public function recalculateStockFromCopies(bool $allowZeroWhenNoCopies = false): void
     {
-        if (! $this->copies()->exists()) {
+        if (! $allowZeroWhenNoCopies && ! $this->copies()->exists()) {
             return;
         }
 
@@ -304,6 +304,10 @@ class Book extends Model
         if ((int) $this->physical_stock !== $computedStock) {
             static::whereKey($this->id)->update(['physical_stock' => $computedStock]);
             $this->physical_stock = $computedStock;
+
+            Cache::forget('public_library_meta_v1');
+            Cache::forget('public_books_stats_v1');
+            Cache::forget('admin_school_overview_stats');
         }
     }
 

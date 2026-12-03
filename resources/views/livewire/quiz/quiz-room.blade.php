@@ -66,6 +66,7 @@
                     </div>
                     <form action="{{ route('logout') }}" method="POST">
                         @csrf
+                        <input type="hidden" name="redirect_to" value="login">
                         <button
                             type="submit"
                             class="px-3.5 py-2 min-h-[40px] text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl transition-colors border border-rose-200 inline-flex items-center gap-1.5"

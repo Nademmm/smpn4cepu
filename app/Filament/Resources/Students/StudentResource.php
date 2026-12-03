@@ -150,7 +150,7 @@ class StudentResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return (string) User::whereNotNull('nisn')->where('student_class', 'not like', 'Kelas %')->count();
+        return (string) static::getEloquentQuery()->count();
     }
 
     public static function getNavigationBadgeColor(): ?string

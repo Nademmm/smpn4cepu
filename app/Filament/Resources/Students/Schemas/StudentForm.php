@@ -82,19 +82,31 @@ class StudentForm
                     ->required()
                     ->native(false),
 
+                Select::make('status')
+                    ->label('Status Kesiswaan')
+                    ->options([
+                        'aktif' => 'Aktif Bersekolah',
+                        'alumni' => 'Alumni (Lulus)',
+                        'mutasi_keluar' => 'Mutasi / Pindah Keluar',
+                    ])
+                    ->default('aktif')
+                    ->live()
+                    ->native(false)
+                    ->required(),
+
                 Select::make('student_class')
                     ->label('Kelas / Rombongan Belajar')
-                    ->options([
-                        '7A' => 'Kelas 7A', '7B' => 'Kelas 7B', '7C' => 'Kelas 7C', '7D' => 'Kelas 7D', '7E' => 'Kelas 7E', '7F' => 'Kelas 7F', '7G' => 'Kelas 7G',
-                        '8A' => 'Kelas 8A', '8B' => 'Kelas 8B', '8C' => 'Kelas 8C', '8D' => 'Kelas 8D', '8E' => 'Kelas 8E', '8F' => 'Kelas 8F', '8G' => 'Kelas 8G',
-                        '9A' => 'Kelas 9A', '9B' => 'Kelas 9B', '9C' => 'Kelas 9C', '9D' => 'Kelas 9D', '9E' => 'Kelas 9E', '9F' => 'Kelas 9F',
-                        'Kelas 7' => 'Kelas VII (Umum)',
-                        'Kelas 8' => 'Kelas VIII (Umum)',
-                        'Kelas 9' => 'Kelas IX (Umum)',
-                    ])
+                    ->options(fn (): array => array_merge(
+                        \App\Support\ClassroomOptions::selectOptions(),
+                        [
+                            'Kelas 7' => 'Kelas VII (Umum)',
+                            'Kelas 8' => 'Kelas VIII (Umum)',
+                            'Kelas 9' => 'Kelas IX (Umum)',
+                        ]
+                    ))
                     ->searchable()
-                    ->required()
-                    ->helperText('Statistik rombel di halaman publik akan otomatis menyesuaikan.'),
+                    ->required(fn ($get): bool => ($get('status') ?? 'aktif') === 'aktif')
+                    ->helperText('Statistik rombel di halaman publik akan otomatis menyesuaikan. Boleh kosong untuk status Alumni / Mutasi Keluar.'),
 
                 TextInput::make('birth_place')
                     ->label('Tempat Lahir')

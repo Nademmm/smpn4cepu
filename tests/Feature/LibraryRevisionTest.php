@@ -75,7 +75,16 @@ class LibraryRevisionTest extends TestCase
 
         $initialStock = $book->physical_stock;
 
-        $response = $this->post(route('library.reserve'), [
+        /** @var User $student */
+        $student = User::factory()->create([
+            'name' => 'Ahmad Fajar',
+            'student_class' => '8A',
+            'nisn' => '91' . str_pad((string) random_int(10000000, 99999999), 8, '0', STR_PAD_LEFT),
+            'status' => 'aktif',
+        ]);
+        $student->assignRole('siswa');
+
+        $response = $this->actingAs($student)->post(route('library.reserve'), [
             'book_id' => $book->id,
             'borrower_name' => 'Ahmad Fajar',
             'borrower_class' => '8A',
@@ -136,12 +145,19 @@ class LibraryRevisionTest extends TestCase
         $book = Book::where('physical_stock', '>', 0)->first();
         $this->assertNotNull($book);
 
-        $component = Livewire::test(\App\Livewire\Public\DigitalLibrary::class)
+        /** @var User $student */
+        $student = User::factory()->create([
+            'name' => 'Siti Rahma',
+            'student_class' => '9B',
+            'nisn' => '92' . str_pad((string) random_int(10000000, 99999999), 8, '0', STR_PAD_LEFT),
+            'status' => 'aktif',
+        ]);
+        $student->assignRole('siswa');
+
+        $component = Livewire::actingAs($student)->test(\App\Livewire\Public\DigitalLibrary::class)
             ->call('openBorrowModal', $book->id)
             ->assertSet('showBorrowModal', true)
             ->assertSet('borrowBookId', $book->id)
-            ->set('borrowerName', 'Siti Rahma')
-            ->set('borrowerClass', '9B')
             ->set('pickupDate', (now()->isWeekend() ? now()->nextWeekday() : now())->format('Y-m-d'))
             ->call('submitBorrow')
             ->assertHasNoErrors()

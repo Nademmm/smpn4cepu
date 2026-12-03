@@ -65,7 +65,8 @@ class ActivityLog extends Model
         ?Model $subject = null,
         array $properties = [],
         ?string $module = null,
-        ?User $actor = null
+        ?User $actor = null,
+        ?string $subjectLabel = null,
     ): self {
         /** @var User|null $currentUser */
         $currentUser = $actor ?: Auth::user();
@@ -76,11 +77,14 @@ class ActivityLog extends Model
 
         $subjectType = $subject ? get_class($subject) : null;
         $subjectId = $subject?->getKey();
-        $subjectLabel = null;
 
-        if ($subject) {
+        if ($subjectLabel === null && $subject) {
             $subjectLabel = $subject->name
                 ?? $subject->title
+                ?? $subject->reservation_code
+                ?? $subject->barcode
+                ?? $subject->class_name
+                ?? $subject->candidate_name
                 ?? $subject->academic_year
                 ?? ($subjectId ? '#' . $subjectId : null);
         }

@@ -28,18 +28,24 @@ class EditUser extends EditRecord
 
     protected function afterSave(): void
     {
+        // Bila ada kolom atribut User yang berubah, AuditActivityObserver sudah mencatat diff lengkapnya.
+        // Catat khusus ketika hanya relasi peran (roles) yang diperbarui.
+        if ($this->record->wasChanged()) {
+            return;
+        }
+
         $roles = $this->record->roles()->pluck('name')->implode(', ') ?: '-';
 
         ActivityLog::record(
             action: 'update_user_account',
-            description: "Super Admin memperbarui akun {$this->record->name} (Peran: {$roles}).",
-            reason: 'Pembaruan data akun dan hak akses peran pengguna',
+            description: "Super Admin memperbarui peran akun {$this->record->name} (Peran: {$roles}).",
+            reason: 'Pembaruan hak akses peran pengguna',
             subject: $this->record,
             properties: [
                 'email' => $this->record->email,
                 'roles' => $roles,
             ],
-            module: 'Pengaturan'
+            module: 'Keamanan & Akun'
         );
     }
 

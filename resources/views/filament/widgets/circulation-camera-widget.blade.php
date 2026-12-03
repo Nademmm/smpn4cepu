@@ -54,6 +54,15 @@
                         <x-filament::icon icon="heroicon-o-arrow-uturn-left" class="w-4 h-4" />
                         <span>Scan Kembali (Foto)</span>
                     </button>
+
+                    <button
+                        type="button"
+                        x-on:click="actionMode = 'auto'; $refs.widgetGalleryRef.click()"
+                        class="flex-1 sm:flex-initial px-3.5 py-2.5 text-xs font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-xs cursor-pointer inline-flex items-center justify-center gap-1.5 transition-all min-h-[44px]"
+                    >
+                        <x-filament::icon icon="heroicon-o-photo" class="w-4 h-4" />
+                        <span>Pilih Galeri</span>
+                    </button>
                 </div>
             </div>
 

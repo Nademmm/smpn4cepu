@@ -387,6 +387,7 @@ class AuditActivityObserver
                 properties: $properties,
                 module: $module,
                 actor: $actor,
+                subjectLabel: $this->resolveSubjectLabel($subject),
             );
         } catch (\Throwable $e) {
             report($e);

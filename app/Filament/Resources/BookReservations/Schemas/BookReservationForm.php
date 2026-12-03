@@ -24,6 +24,7 @@ class BookReservationForm
                     ->relationship('book', 'title')
                     ->searchable()
                     ->preload()
+                    ->disabled()
                     ->required(),
 
                 TextInput::make('borrower_name')
@@ -54,9 +55,12 @@ class BookReservationForm
                         'menunggu' => 'Menunggu Pengambilan',
                         'diambil' => 'Buku Telah Diambil (Sedang Dipinjam)',
                         'selesai' => 'Buku Selesai Dikembalikan',
-                        'dibatalkan' => 'Reservasi Dibatalkan / Kadaluarsa',
+                        'dibatalkan' => 'Reservasi Dibatalkan',
+                        'kadaluarsa' => 'Kadaluarsa (Tidak Diambil)',
                     ])
                     ->default('menunggu')
+                    ->disabled()
+                    ->helperText('Perubahan status dilakukan melalui tombol aksi Serahkan Buku, Terima Kembali, atau Batalkan Tiket pada halaman daftar agar stok & barcode eksemplar selalu sinkron.')
                     ->required(),
 
                 Textarea::make('notes')

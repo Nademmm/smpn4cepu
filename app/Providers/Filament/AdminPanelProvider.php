@@ -34,8 +34,21 @@ class AdminPanelProvider extends PanelProvider
             ->profile()
             ->homeUrl('/')
             ->brandName('SMP Negeri 4 Cepu')
-            ->favicon(secure_asset('images/logo.png'))
+            ->favicon(asset('images/logo.png'))
             ->spa()
+            ->spaUrlExceptions(fn (): array => [
+                url('/'),
+                url('/login'),
+                url('/belajar/*'),
+                url('/berita*'),
+                url('/profil*'),
+                url('/kontak*'),
+                url('/unduhan*'),
+                url('/pilketos*'),
+                url('/admin/books/barcode-print*'),
+                url('/admin/books/*/barcode-svg'),
+                url('/admin/book-copies/*/barcode-svg'),
+            ])
             ->sidebarCollapsibleOnDesktop()
             ->navigationItems([
                 NavigationItem::make('Lihat Website')
